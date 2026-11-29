@@ -1,0 +1,10 @@
+[Unit]
+Description=Indexacao incremental periodica de knowledge/
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

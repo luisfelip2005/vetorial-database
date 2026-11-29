@@ -1,0 +1,3 @@
+# Prompt alternativo para executar o setup
+
+Use o agente atual do OpenCode e siga integralmente `SETUP.md` dentro da pasta `opencode-knowledge-stack-kit/` (ou no caminho que informei). Instale o payload em `.opencode/knowledge-stack/` sem copiar o conteúdo do kit por cima da raiz do repositório. Faça dry-run, backup, preserve configurações/JSONC e conflitos, instale Graphify-Labs/graphify, JuliusBrussee/caveman e SQLite-Vector, configure MCP, instale agentes e skills globais, e mescle regras compactas nos `AGENTS.md` global e de projeto. Não habilite `caveman enable opencode`, não altere provider/endpoint/modelo, não indexe o repositório inteiro e não declare sucesso sem testes reais. Informe versões, backups, validações e pendências.

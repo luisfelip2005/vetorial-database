@@ -1,0 +1,5 @@
+sqliteai-vector==1.2.0
+sentence-transformers>=5.0,<6
+mcp>=1.0,<2
+python-dotenv>=1.0,<2
+numpy>=1.26,<3

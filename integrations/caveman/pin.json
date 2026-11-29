@@ -1,0 +1,23 @@
+{
+  "repo": "https://github.com/JuliusBrussee/caveman",
+  "tag": "v5.0.0",
+  "commit": "4df9715",
+  "installed_with": "node installer/install.js --only opencode",
+  "components_installed": [
+    "plugin OpenCode",
+    "8 comandos",
+    "9 skills",
+    "3 agentes cavecrew",
+    "regras em AGENTS.md"
+  ],
+  "components_not_installed": [
+    "caveman-proxy",
+    "caveman-engine",
+    "caveman-mcp",
+    "cavemem",
+    "roteamento (caveman enable)"
+  ],
+  "default_mode": "caveman",
+  "routing": "disabled-by-design",
+  "note": "caveman doctor lista proxy/engine/mcp/cavemem como ausentes quando o roteamento está desligado. O estilo funciona sem eles."
+}

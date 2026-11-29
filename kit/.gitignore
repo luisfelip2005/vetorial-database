@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.local/*.db
+.local/*.db-wal
+.local/*.db-shm
+.local/*.sqlite
+.local/*.sqlite-wal
+.local/*.sqlite-shm
+graphify-out/

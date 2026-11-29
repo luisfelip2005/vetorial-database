@@ -1,0 +1,21 @@
+{
+  // Mescle apenas a propriedade project_memory em seu opencode.json/jsonc existente.
+  // Não substitua configurações, provedores ou servidores MCP já cadastrados.
+  "mcp": {
+    "servers": {
+      "project_memory": {
+        "type": "local",
+        "command": [".venv/bin/python", "-m", "vector_memory.mcp_server"],
+        "cwd": ".",
+        "environment": {
+          "PYTHONPATH": ".opencode/knowledge-stack"
+        },
+        "timeout": {
+          "startup": 90000,
+          "catalog": 30000,
+          "execution": 180000
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# BEGIN OPENCODE KNOWLEDGE STACK IGNORE
+# Dados locais e artefatos gerados
+.local/
+.venv/
+.opencode/knowledge-stack/
+graphify-out/
+__pycache__/
+.pytest_cache/
+
+# Segredos e dados privados
+.env
+.env.*
+!.env.example
+secrets/
+private-data/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Dependências e builds
+node_modules/
+dist/
+build/
+target/
+coverage/
+# END OPENCODE KNOWLEDGE STACK IGNORE

@@ -1,0 +1,23 @@
+# Dados locais e artefatos de execução
+.venv/
+.local/
+*.db
+*.db-wal
+*.db-shm
+retrieval-log.jsonl
+retrieval-log.jsonl.1
+backups/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editores e sistema
+.DS_Store
+*.swp
+
+# Não versionar segredos
+.env
+.env.*
+!.env.example

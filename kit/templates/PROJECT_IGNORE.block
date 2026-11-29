@@ -1,0 +1,16 @@
+# BEGIN OPENCODE KNOWLEDGE STACK IGNORE
+# Ambiente, runtime e dados locais do stack
+.venv/
+.local/
+.opencode/knowledge-stack/
+.env.knowledge-stack
+.env.knowledge-stack.*
+
+# Índices e artefatos de Graphify
+graphify-out/
+
+# Python caches gerados pelo runtime
+__pycache__/
+*.py[cod]
+.pytest_cache/
+# END OPENCODE KNOWLEDGE STACK IGNORE

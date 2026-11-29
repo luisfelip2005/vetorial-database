@@ -1,0 +1,48 @@
+# Versionamento e ambientes
+.git/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+.bun/
+.npm/
+
+# Builds, caches e cobertura
+dist/
+build/
+target/
+coverage/
+.cache/
+.next/
+.nuxt/
+.output/
+
+# Dados locais, bancos e índices gerados
+.local/
+graphify-out/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Segredos e dados privados
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+private-data/
+
+# Ruído operacional
+*.log
+*.tmp
+*.bak

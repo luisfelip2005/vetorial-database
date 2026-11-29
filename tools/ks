@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# ks — atalho para a memória vetorial do Knowledge Stack.
+set -euo pipefail
+
+ROOT="${KS_ROOT:-$HOME/knowledge}"
+RUNTIME="$ROOT/.opencode/knowledge-stack"
+PY="$ROOT/.venv/bin/python"
+
+if [[ ! -x "$PY" ]]; then
+  echo "venv não encontrado em $ROOT/.venv" >&2
+  echo "Rode: python3 $RUNTIME/scripts/bootstrap_local.py" >&2
+  exit 2
+fi
+
+export PYTHONPATH="$RUNTIME${PYTHONPATH:+:$PYTHONPATH}"
+
+usage() {
+  cat <<'EOF'
+ks — memória vetorial local
+
+  ks index [caminho] [--prune]     indexa knowledge/ (incremental por hash)
+  ks search "pergunta" [--top-k N] busca semântica + lexical (N entre 1 e 8)
+  ks stats                         contagens, modelo, versão e modo de busca
+  ks verify                        checagens de integridade do ambiente
+  ks backup                        backup íntegro (Online Backup API)
+  ks repair [--force]              verifica e reconstrói o FTS5
+  ks optimize [--vacuum]           compacta o FTS5 e atualiza estatísticas
+  ks log [--last N] [--stats] [--report]  log e diagnóstico
+  ks path                          mostra a raiz configurada
+  ks help                          esta ajuda
+
+Variável: KS_ROOT (padrão ~/knowledge)
+EOF
+}
+
+cmd="${1:-help}"
+if [[ $# -gt 0 ]]; then shift; fi
+
+case "$cmd" in
+  index)  cd "$ROOT"; exec "$PY" -m vector_memory.cli index "$@" ;;
+  search) cd "$ROOT"; exec "$PY" -m vector_memory.cli search "$@" ;;
+  stats)  cd "$ROOT"; exec "$PY" -m vector_memory.cli stats ;;
+  verify) cd "$ROOT"; exec "$PY" "$RUNTIME/scripts/verify_environment.py" ;;
+  backup) cd "$ROOT"; exec "$PY" "$RUNTIME/scripts/backup_db.py" "$@" ;;
+  repair) cd "$ROOT"; exec "$PY" -m vector_memory.cli repair "$@" ;;
+  optimize) cd "$ROOT"; exec "$PY" -m vector_memory.cli optimize "$@" ;;
+  log) cd "$ROOT"; exec "$PY" -m vector_memory.cli log "$@" ;;
+  path)   echo "$ROOT" ;;
+  help|-h|--help) usage ;;
+  *) echo "comando desconhecido: $cmd" >&2; usage; exit 2 ;;
+esac

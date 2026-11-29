@@ -1,0 +1,10 @@
+[Unit]
+Description=Indexa knowledge/ na memoria vetorial local
+Documentation=file:///home/luis/.local/share/knowledge-stack/SETUP-DESKTOP.md
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/luis/knowledge
+ExecStart=/home/luis/knowledge/bin/ks index
+Nice=10
+IOSchedulingClass=idle
