@@ -42,7 +42,7 @@ Modelo de embeddings: `intfloat/multilingual-e5-small`, 384 dimensões, CPU, cac
 
 | Artefato | SHA-256 |
 |---|---|
-| `bundle/knowledge-stack-bundle-20261129.tar.gz` | `e616657ec4f7bd13e4f3d144ec8079acedac81ecb1ede6015aeb77873adac816` |
+| `bundle/knowledge-stack-bundle-20261129.tar.gz` | `d30e0394f35dc984b4dbd8f22eaa8bf2458572caef9db2392b13b7643d60104e` |
 
 ## Configuração efetiva
 
