@@ -66,7 +66,7 @@ Nunca registre os escopos global e workspace ao mesmo tempo. O texto recuperado 
 
 Extras opcionais no Passo 11 do runbook, com aprovação explícita:
 
-- Graphify `0.9.123` com `--code-only` (grafo local por AST, sem LLM).
+- Graphify `0.9.123` com `--code-only` (grafo local por AST, sem LLM). Use `bin\graphify-company.cmd` para forçar `GRAPHIFY_BACKEND=none`.
 - Caveman somente skills de estilo (sem plugin/roteamento/gateway; ativação manual).
 
 ## O que é instalado

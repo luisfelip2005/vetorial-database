@@ -65,7 +65,7 @@ Escopo MCP `global` deixa a memória disponível em todos os workspaces; `worksp
 
 Extras opcionais, só com aprovação, no Passo 11 do runbook:
 
-- Graphify `0.9.123` local, com `--code-only` (AST, sem LLM). Nunca rodar sem a flag em repositório da empresa.
+- Graphify `0.9.123` local, com `--code-only` (AST, sem LLM). Use `bin\graphify-company.cmd`, que desliga backend semântico (`GRAPHIFY_BACKEND=none`). Nunca rodar sem a flag em repositório da empresa.
 - Caveman somente skills de estilo em `%USERPROFILE%\.gemini\config\skills` (sem plugin, sem troca automática de modo, sem roteamento, sem gateway).
 
 ## Operação

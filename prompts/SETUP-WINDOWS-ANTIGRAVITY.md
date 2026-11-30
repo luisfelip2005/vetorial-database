@@ -245,12 +245,15 @@ Estes dois componentes ficam fora do padrão de segurança porque instalam códi
 
 ### 11.1 Graphify (grafo de código, local)
 
-Grafo estrutural por AST. Não usa LLM quando `--code-only` está presente.
+Grafo estrutural por AST. Não usa LLM quando `--code-only` está presente. O wrapper `graphify-company.cmd` força `GRAPHIFY_BACKEND=none`, então uma execução acidental sem `--code-only` falha em vez de enviar o corpus para um provedor.
 
 ```powershell
 uv --version
 uv tool install "graphifyy==0.9.123"
 graphify --version
+$GraphifyWrapper = Join-Path (Split-Path $KitRoot -Parent) 'tools\graphify-company.cmd'
+if (-not (Test-Path $GraphifyWrapper)) { $GraphifyWrapper = Join-Path (Split-Path $KitRoot -Parent) 'bin\graphify-company.cmd' }
+Copy-Item $GraphifyWrapper (Join-Path $ProjectRoot 'bin\graphify-company.cmd') -Force
 ```
 
 Se `uv` não existir, pare e peça instalação aprovada. Não use `pip install --user`.
@@ -261,16 +264,22 @@ No projeto:
 Push-Location $ProjectRoot
 graphify install --project --platform antigravity-windows
 if (-not (Test-Path '.graphifyignore')) { Copy-Item (Join-Path $KitRoot 'templates\GRAPHIFYIGNORE.block') '.graphifyignore' }
-graphify . --no-viz --code-only
+& (Join-Path $ProjectRoot 'bin\graphify-company.cmd') . --no-viz --code-only
 Pop-Location
 ```
 
 Gate:
 - `graphify-out\graph.json` existe.
-- `graphify query "onde fica a configuração?"` responde.
+- `& (Join-Path $ProjectRoot 'bin\graphify-company.cmd') query "onde fica a configuração?"` responde.
 - `graphify install` escreveu somente dentro de `$ProjectRoot` (`.agents\skills\graphify`, `.agents\rules`, `.agents\workflows`).
+- `graphify-out\` está no `.gitignore` e no `.graphifyignore`.
 
-Nunca rode `graphify .` sem `--code-only` em repositório da empresa: sem a flag, documentos e imagens são enviados a um provedor de LLM. Nunca rode `graphify add` com URL interna.
+Nunca rode `graphify .` sem `--code-only` em repositório da empresa. Sem a flag, o CLI escolhe automaticamente um backend pelas chaves de ambiente (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, Azure, Bedrock) e envia documentos e imagens. Com `GRAPHIFY_BACKEND=none`, essa execução falha com erro de backend desativado.
+
+Também evite:
+- `graphify add <url>` com URL interna ou autenticada.
+- `--postgres`, `--google-workspace` e `--neo4j-push` sem necessidade aprovada.
+- Abrir `graphify-out\graph.html` em máquina sem rede: o HTML referencia d3, vis e mermaid por CDN. Use `--no-viz`.
 
 ### 11.2 Caveman (somente skills de estilo)
 
