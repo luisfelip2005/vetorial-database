@@ -10,3 +10,4 @@ __pycache__/
 .local/*.sqlite-shm
 graphify-out/
 .agents/mcp_config.json
+.cache/

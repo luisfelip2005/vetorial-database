@@ -41,9 +41,11 @@ def venv_python(project_root: Path) -> Path:
 
 
 def build_entry(project_root: Path) -> dict:
+    launcher = project_root / "bin" / "mcp_entry.py"
+    args = [str(launcher)] if launcher.is_file() else ["-m", "vector_memory.mcp_server"]
     return {
         "command": str(venv_python(project_root)),
-        "args": ["-m", "vector_memory.mcp_server"],
+        "args": args,
         "cwd": str(project_root),
         "env": {"PYTHONPATH": str(project_root / ".opencode" / "knowledge-stack")},
         "timeoutSeconds": 600,

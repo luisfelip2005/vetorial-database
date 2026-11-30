@@ -36,6 +36,33 @@ $KitRoot
 
 Se o usuário informou outro caminho para o kit ou para o projeto, use o caminho informado e registre no relatório final.
 
+## Pré-requisitos corporativos (Antigravity homologado)
+
+Antigravity enterprise tem política central. Confirme estes quatro pontos antes do Passo 1; sem eles o código local não resolve.
+
+1. **MCP habilitado e permitido.** Em Gemini Enterprise, o padrão é MCP **desabilitado**. O administrador precisa ativar `MCP servers` e incluir o servidor na allowlist. A allowlist pode sobrescrever `command` e `args`; ela não aceita `env` nem `cwd`. Por isso o setup instala `bin\mcp_entry.py`, que fixa cwd, PYTHONPATH e cache por conta própria.
+2. **Rede.** Libere `pypi.org`, `files.pythonhosted.org`, `huggingface.co`, `cdn-lfs.huggingface.co`, `cdn-lfs.hf.co` e o host do `uv`. Sem isso, venv e modelo E5 não baixam. Se houver proxy, use o proxy da empresa; não desative TLS.
+3. **Acesso a arquivo fora do workspace.** A política enterprise pode negar leitura fora da pasta do projeto. Mantenha projeto, kit e cache dentro do workspace: `%USERPROFILE%\knowledge`. Se o kit estiver fora, copie para `%USERPROFILE%\knowledge\kit-src` com aprovação.
+4. **Sandbox e aprovação.** Com `Default`/`Request Review`, comandos que precisam de rede pedem aprovação. O processo MCP roda no host, fora do sandbox. Nunca use `Turbo`.
+
+Allowlist para o administrador (ajuste o usuário):
+
+```json
+{
+  "mcpServers": {
+    "local_servers": [
+      {
+        "id": "project_memory",
+        "command": "C:\\Users\\<usuario>\\knowledge\\.venv\\Scripts\\python.exe",
+        "args": ["C:\\Users\\<usuario>\\knowledge\\bin\\mcp_entry.py"]
+      }
+    ]
+  }
+}
+```
+
+Se MCP continuar bloqueado, o fallback é operar a memória pela CLI `bin\ks.cmd`; as ferramentas `memory_*` não aparecem no Antigravity. Graphify e as skills Caveman continuam funcionando.
+
 ## Passo 1 — Pré-checagem
 
 ```powershell
@@ -108,11 +135,14 @@ Gate:
 $KsSource = Join-Path (Split-Path $KitRoot -Parent) 'tools\ks.py'
 if (-not (Test-Path $KsSource)) { $KsSource = Join-Path (Split-Path $KitRoot -Parent) 'bin\ks.py' }
 $KsCmdSource = Join-Path (Split-Path $KsSource -Parent) 'ks.cmd'
+$McpEntrySource = Join-Path (Split-Path $KsSource -Parent) 'mcp_entry.py'
 Test-Path $KsSource
 Test-Path $KsCmdSource
+Test-Path $McpEntrySource
 New-Item -ItemType Directory -Force (Join-Path $ProjectRoot 'bin') | Out-Null
 Copy-Item $KsSource (Join-Path $ProjectRoot 'bin\ks.py') -Force
 Copy-Item $KsCmdSource (Join-Path $ProjectRoot 'bin\ks.cmd') -Force
+Copy-Item $McpEntrySource (Join-Path $ProjectRoot 'bin\mcp_entry.py') -Force
 & (Join-Path $ProjectRoot 'bin\ks.cmd') path
 ```
 

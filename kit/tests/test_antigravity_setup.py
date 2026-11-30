@@ -35,6 +35,17 @@ class AntigravityMcpTests(unittest.TestCase):
         self.assertEqual(len(entry["enabledTools"]), 6)
         self.assertIn("python", Path(entry["command"]).name)
 
+    def test_launcher_is_used_when_present(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            (project / ".venv" / "bin").mkdir(parents=True)
+            (project / ".venv" / "bin" / "python").touch()
+            (project / "bin").mkdir()
+            launcher = project / "bin" / "mcp_entry.py"
+            launcher.write_text("# entry", encoding="utf-8")
+            entry = mcp.build_entry(project)
+            self.assertEqual(entry["args"], [str(launcher)])
+
     def test_merge_preserves_other_servers(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "mcp_config.json"
