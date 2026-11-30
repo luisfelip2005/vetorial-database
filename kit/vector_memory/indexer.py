@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import uuid
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
+from typing import Iterator
 
 from .chunking import chunking_version, split_into_chunks
 from .db import connect
@@ -12,6 +14,7 @@ from .settings import load_settings
 SUPPORTED_SUFFIXES = {".md", ".mdx", ".txt", ".rst"}
 MAX_FILE_BYTES = 2 * 1024 * 1024
 EXCLUDED_DIRS = {".git", ".venv", "venv", "node_modules", "dist", "build", ".local"}
+MAX_IGNORED_REPORTED = 100
 
 
 def _safe_knowledge_path(raw_path: str | Path) -> Path:
@@ -54,6 +57,49 @@ def _candidate_files(target: Path, recursive: bool) -> list[Path]:
     return sorted(p for p in target.iterdir() if p.is_file() and not p.is_symlink())
 
 
+def _embedding_key(title: str, text: str) -> tuple[str, str]:
+    """Identidade do embedding: exatamente título e texto que o modelo recebe."""
+    return (title, hashlib.sha256(text.encode("utf-8")).hexdigest())
+
+
+def _missing_embedding_keys(
+    keys: list[tuple[str, str]], reusable: dict[tuple[str, str], bytes]
+) -> list[tuple[str, str]]:
+    """Chaves que precisam de embedding novo, sem repetir a mesma chave."""
+    missing: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for key in keys:
+        if key in reusable or key in seen:
+            continue
+        seen.add(key)
+        missing.append(key)
+    return missing
+
+
+@contextmanager
+def _index_lock(settings) -> Iterator[None]:
+    """Serializa indexações (timer + manual) para não disputar o banco."""
+    try:
+        import fcntl
+    except ImportError:  # Windows: sem flock, segue sem serializar
+        yield
+        return
+
+    lock_path = settings.db_path.parent / "index.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a+") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError(
+                "Outra indexação está em andamento; aguarde e tente de novo."
+            ) from exc
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
 def index_path(
     raw_path: str | Path,
     recursive: bool = True,
@@ -75,145 +121,189 @@ def index_path(
         raise ValueError("--prune só é permitido ao sincronizar a pasta knowledge/ inteira recursivamente.")
 
     files = _candidate_files(target, recursive)
+    if prune and not files:
+        # Pasta vazia, sync parado ou ponto de montagem ausente: apagar o índice
+        # inteiro nesse estado não tem volta e esconde o problema real.
+        raise ValueError("--prune abortado: nenhum documento encontrado em knowledge/.")
+
     current_chunking_version = chunking_version(settings)
-    conn = connect()
+    lock = _index_lock(settings) if not dry_run else nullcontext()
     indexed = skipped = ignored = pruned = would_index = 0
+    embedded_chunks = reused_chunks = 0
+    ignored_details: list[dict[str, str]] = []
     seen_paths: set[str] = set()
     changed_any = False
-    try:
-        for path in files:
-            resolved = path.resolve()
-            if resolved != root and root not in resolved.parents:
+    with lock:
+        conn = connect()
+        try:
+            def ignore(path: Path, reason: str) -> None:
+                nonlocal ignored
                 ignored += 1
-                continue
-            if path.suffix.lower() not in SUPPORTED_SUFFIXES or path.stat().st_size > MAX_FILE_BYTES:
-                ignored += 1
-                continue
+                if len(ignored_details) < MAX_IGNORED_REPORTED:
+                    ignored_details.append({"path": str(path), "reason": reason})
 
-            raw = path.read_bytes()
-            if b"\x00" in raw:
-                ignored += 1
-                continue
-            try:
-                content = raw.decode("utf-8").strip()
-            except UnicodeDecodeError:
-                ignored += 1
-                continue
-            if not content:
-                ignored += 1
-                continue
+            for path in files:
+                resolved = path.resolve()
+                if resolved != root and root not in resolved.parents:
+                    ignore(path, "fora de knowledge/")
+                    continue
+                if path.suffix.lower() not in SUPPORTED_SUFFIXES:
+                    ignore(path, f"extensão não suportada: {path.suffix or '(sem extensão)'}")
+                    continue
+                if path.stat().st_size > MAX_FILE_BYTES:
+                    ignore(path, f"maior que {MAX_FILE_BYTES // (1024 * 1024)} MB")
+                    continue
 
-            rel_path = resolved.relative_to(root).as_posix()
-            seen_paths.add(rel_path)
-            content_hash = hashlib.sha256(raw).hexdigest()
-            current = conn.execute(
-                "SELECT content_sha256, embedding_model, chunking_version "
-                "FROM memory_documents WHERE source_path = ?",
-                (rel_path,),
-            ).fetchone()
-            if (
-                current
-                and current["content_sha256"] == content_hash
-                and current["embedding_model"] == settings.model_name
-                and current["chunking_version"] == current_chunking_version
-            ):
-                skipped += 1
-                continue
+                raw = path.read_bytes()
+                if b"\x00" in raw:
+                    ignore(path, "binário")
+                    continue
+                try:
+                    content = raw.decode("utf-8").strip()
+                except UnicodeDecodeError:
+                    ignore(path, "não é UTF-8")
+                    continue
+                if not content:
+                    ignore(path, "vazio")
+                    continue
 
-            if dry_run:
-                would_index += 1
-                continue
+                rel_path = resolved.relative_to(root).as_posix()
+                seen_paths.add(rel_path)
+                content_hash = hashlib.sha256(raw).hexdigest()
+                current = conn.execute(
+                    "SELECT id, content_sha256, embedding_model, chunking_version "
+                    "FROM memory_documents WHERE source_path = ?",
+                    (rel_path,),
+                ).fetchone()
+                if (
+                    current
+                    and current["content_sha256"] == content_hash
+                    and current["embedding_model"] == settings.model_name
+                    and current["chunking_version"] == current_chunking_version
+                ):
+                    skipped += 1
+                    continue
 
-            title = _title_from_content(path, content)
-            pieces = split_into_chunks(content)
-            if not pieces:
-                ignored += 1
-                continue
-            chunk_titles = [
-                f"{title} — {section}"[:200] if section and section != title else title
-                for _, _, section, _, _ in pieces
-            ]
-            # O embedding inclui o título do chunk: o trecho sozinho perde o contexto do documento.
-            vectors = embed_passages(
-                [
-                    f"{chunk_title}\n{chunk_text}"
+                if dry_run:
+                    would_index += 1
+                    continue
+
+                title = _title_from_content(path, content)
+                pieces = split_into_chunks(content)
+                if not pieces:
+                    ignore(path, "sem trechos indexáveis")
+                    continue
+                chunk_titles = [
+                    f"{title} — {section}"[:200] if section and section != title else title
+                    for _, _, section, _, _ in pieces
+                ]
+                # O embedding inclui o título do chunk: o trecho sozinho perde o contexto do documento.
+                chunk_entries = [
+                    (_embedding_key(chunk_title, chunk_text), f"{chunk_title}\n{chunk_text}")
                     for chunk_title, (chunk_text, _, _, _, _) in zip(
                         chunk_titles, pieces, strict=True
                     )
                 ]
-            )
-            document_id = str(uuid.uuid4())
+                keys = [key for key, _ in chunk_entries]
+                key_texts = dict(chunk_entries)
 
-            with conn:
-                conn.execute("DELETE FROM memory_documents WHERE source_path = ?", (rel_path,))
-                conn.execute(
-                    "INSERT INTO memory_documents "
-                    "(id, source_path, title, content_sha256, embedding_model, chunking_version) "
-                    "VALUES (?, ?, ?, ?, ?, ?)",
-                    (document_id, rel_path, title, content_hash, settings.model_name, current_chunking_version),
-                )
-                conn.executemany(
-                    "INSERT INTO memory_chunks "
-                    "(document_id, chunk_index, title, source_path, content, token_count, "
-                    "start_line, end_line, content_sha256, embedding, embedding_model) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, vector_as_f32(?, ?), ?)",
-                    [
-                        (
-                            document_id,
-                            index,
-                            chunk_title,
-                            rel_path,
-                            chunk_text,
-                            token_count,
-                            start_line,
-                            end_line,
-                            hashlib.sha256(chunk_text.encode("utf-8")).hexdigest(),
-                            vector,
-                            settings.dimension,
-                            settings.model_name,
-                        )
-                        for index, (
-                            (chunk_text, token_count, _, start_line, end_line),
-                            chunk_title,
-                            vector,
-                        ) in enumerate(zip(pieces, chunk_titles, vectors, strict=True))
-                    ],
-                )
-            indexed += 1
-            changed_any = True
+                # Reaproveita o vetor de trechos idênticos do estado anterior do documento.
+                reusable: dict[tuple[str, str], bytes] = {}
+                if current is not None:
+                    reusable = {
+                        (row["title"], row["content_sha256"]): row["embedding"]
+                        for row in conn.execute(
+                            "SELECT title, content_sha256, embedding FROM memory_chunks "
+                            "WHERE document_id = ? AND embedding_model = ?",
+                            (current["id"], settings.model_name),
+                        ).fetchall()
+                    }
+                missing = _missing_embedding_keys(keys, reusable)
+                computed: dict[tuple[str, str], bytes] = {}
+                if missing:
+                    computed = dict(
+                        zip(missing, embed_passages([key_texts[key] for key in missing]), strict=True)
+                    )
+                vectors = [
+                    reusable[key] if key in reusable else computed[key] for key in keys
+                ]
+                embedded_chunks += len(missing)
+                reused_chunks += len(keys) - len(missing)
 
-        if prune:
-            stored_paths = [
-                row[0] for row in conn.execute("SELECT source_path FROM memory_documents").fetchall()
-            ]
-            stale_paths = [source for source in stored_paths if source not in seen_paths]
-            if stale_paths:
-                if dry_run:
-                    pruned = len(stale_paths)
-                else:
-                    with conn:
-                        conn.executemany(
-                            "DELETE FROM memory_documents WHERE source_path = ?",
-                            [(source,) for source in stale_paths],
-                        )
-                    pruned = len(stale_paths)
-                    changed_any = True
+                document_id = str(uuid.uuid4())
+                with conn:
+                    conn.execute("DELETE FROM memory_documents WHERE source_path = ?", (rel_path,))
+                    conn.execute(
+                        "INSERT INTO memory_documents "
+                        "(id, source_path, title, content_sha256, embedding_model, chunking_version) "
+                        "VALUES (?, ?, ?, ?, ?, ?)",
+                        (document_id, rel_path, title, content_hash, settings.model_name, current_chunking_version),
+                    )
+                    conn.executemany(
+                        "INSERT INTO memory_chunks "
+                        "(document_id, chunk_index, title, source_path, content, token_count, "
+                        "start_line, end_line, content_sha256, embedding, embedding_model) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, vector_as_f32(?, ?), ?)",
+                        [
+                            (
+                                document_id,
+                                index,
+                                chunk_title,
+                                rel_path,
+                                chunk_text,
+                                token_count,
+                                start_line,
+                                end_line,
+                                hashlib.sha256(chunk_text.encode("utf-8")).hexdigest(),
+                                vector,
+                                settings.dimension,
+                                settings.model_name,
+                            )
+                            for index, (
+                                (chunk_text, token_count, _, start_line, end_line),
+                                chunk_title,
+                                vector,
+                            ) in enumerate(zip(pieces, chunk_titles, vectors, strict=True))
+                        ],
+                    )
+                indexed += 1
+                changed_any = True
 
-        if changed_any:
-            with conn:
-                conn.execute(
-                    "INSERT INTO memory_metadata(key, value) VALUES ('quantization_ready', 'false') "
-                    "ON CONFLICT(key) DO UPDATE SET value = 'false'"
-                )
-    finally:
-        conn.close()
+            if prune:
+                stored_paths = [
+                    row[0] for row in conn.execute("SELECT source_path FROM memory_documents").fetchall()
+                ]
+                stale_paths = [source for source in stored_paths if source not in seen_paths]
+                if stale_paths:
+                    if dry_run:
+                        pruned = len(stale_paths)
+                    else:
+                        with conn:
+                            conn.executemany(
+                                "DELETE FROM memory_documents WHERE source_path = ?",
+                                [(source,) for source in stale_paths],
+                            )
+                        pruned = len(stale_paths)
+                        changed_any = True
+
+            if changed_any:
+                with conn:
+                    conn.execute(
+                        "INSERT INTO memory_metadata(key, value) VALUES ('quantization_ready', 'false') "
+                        "ON CONFLICT(key) DO UPDATE SET value = 'false'"
+                    )
+        finally:
+            conn.close()
 
     return {
         "indexed_documents": indexed,
         "would_index_documents": would_index,
         "unchanged_documents": skipped,
         "ignored_files": ignored,
+        "ignored": ignored_details,
         "pruned_documents": pruned,
+        "embedded_chunks": embedded_chunks,
+        "reused_chunks": reused_chunks,
         "dry_run": dry_run,
         "chunking_version": current_chunking_version,
     }

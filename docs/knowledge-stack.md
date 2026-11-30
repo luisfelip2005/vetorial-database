@@ -109,7 +109,7 @@ systemctl --user start ks-index.service
 journalctl --user -u ks-index.service -n 20 --no-pager
 ```
 
-Indexar sem mudança custa ~3 ms de SQLite e não carrega o modelo. `--prune` não está automatizado de propósito.
+Indexar sem mudança custa ~3 ms de SQLite e não carrega o modelo. Ao editar um arquivo, só os chunks alterados são re-embeddados; chunks idênticos reaproveitam o vetor guardado (`reused_chunks` no JSON). `--prune` continua manual de propósito: o `ks health` denuncia documentos sem arquivo em `knowledge/`, então rode `ks index --prune` depois de remover ou renomear em lote. Prune com `knowledge/` vazio aborta em vez de zerar o índice.
 
 ## Grafo do projeto (Graphify)
 

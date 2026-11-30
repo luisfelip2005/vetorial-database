@@ -79,6 +79,7 @@ def memory_index(
 
     dry_run=true mostra o que mudaria sem carregar embeddings nem escrever.
     prune=true remove documentos ausentes; só é aceito ao sincronizar knowledge/ inteira.
+    Só chunks alterados são re-embeddados; trechos idênticos reaproveitam o vetor.
     """
     return index_path(path, recursive=recursive, prune=prune, dry_run=dry_run)
 

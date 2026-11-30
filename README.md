@@ -51,7 +51,8 @@ Não inclui: `.venv` (1,5 GB), modelo E5 (471 MB), banco e backups (dados). Tudo
 ## Operação
 
 ```bash
-ks index                 # incremental por hash; sem mudança custa ~7 ms
+ks index                 # incremental por hash; re-embedda só chunks alterados
+ks index --prune         # remove do índice documentos apagados/renomeados
 ks search "pergunta"     # modo auto: FTS5 enquanto o modelo aquece, depois híbrido
 ks get DOC --chunk 2     # expande chunks vizinhos de um documento indexado
 ks warmup                # carrega o modelo no processo atual

@@ -90,6 +90,8 @@ Comandos Linux/macOS:
 ```bash
 # Indexação incremental; somente arquivos suportados dentro de knowledge/
 PYTHONPATH=.opencode/knowledge-stack .venv/bin/python -m vector_memory.cli index .
+# Depois de apagar/renomear documentos, remova os órfãos do índice
+PYTHONPATH=.opencode/knowledge-stack .venv/bin/python -m vector_memory.cli index . --prune
 
 # Busca semântica + lexical
 PYTHONPATH=.opencode/knowledge-stack .venv/bin/python -m vector_memory.cli search "Como funciona a autenticação?"

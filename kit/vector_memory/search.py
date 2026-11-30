@@ -476,6 +476,16 @@ def get_memory(
         conn.close()
 
 
+def _missing_source_paths(conn, settings) -> list[str]:
+    """Documentos indexados cujo arquivo não existe mais em knowledge/."""
+    root = settings.knowledge_root
+    stored = [
+        row[0]
+        for row in conn.execute("SELECT source_path FROM memory_documents ORDER BY source_path")
+    ]
+    return [source for source in stored if not (root / source).is_file()]
+
+
 def memory_stats() -> dict:
     settings = load_settings()
     conn = connect()
@@ -511,6 +521,7 @@ def memory_stats() -> dict:
             Path(str(settings.db_path) + "-shm"),
         ]
         storage = sum(path.stat().st_size for path in storage_paths if path.exists())
+        missing = _missing_source_paths(conn, settings)
         return {
             "database_file": str(settings.db_path),
             "storage_bytes_including_wal_sidecars": storage,
@@ -522,6 +533,8 @@ def memory_stats() -> dict:
             "chunking_versions": versions,
             "current_chunking_version": current_version,
             "stale_documents": stale_documents,
+            "missing_documents": len(missing),
+            "missing_sources": missing[:10],
             "last_indexed_at": last_indexed,
             "model_ready": model_ready(),
             "model_load_ms": model_load_ms(),
@@ -591,6 +604,11 @@ def memory_health() -> dict:
             problems.append(
                 f"{stale} versão(ões) de chunking antigas; rode ks index para reindexar"
             )
+        missing = _missing_source_paths(conn, settings)
+        if missing:
+            problems.append(
+                f"{len(missing)} documento(s) indexado(s) sem arquivo em knowledge/; rode ks index --prune"
+            )
         if model_load_error():
             problems.append(f"modelo de embeddings falhou: {model_load_error()}")
 
@@ -612,6 +630,8 @@ def memory_health() -> dict:
             "chunking_versions": versions,
             "current_chunking_version": current_version,
             "stale_documents": stale,
+            "missing_documents": len(missing),
+            "missing_sources": missing[:10],
             "last_indexed_at": last_indexed,
             "fts": fts,
             "integrity": integrity,
