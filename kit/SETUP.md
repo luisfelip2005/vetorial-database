@@ -12,6 +12,8 @@ Este runbook é executado pelo comando `/setup-knowledge-stack <caminho-do-kit>`
 
 ## 0. Identifique caminhos e requisitos
 
+> Windows com Google Antigravity: use o runbook `SETUP-WINDOWS-ANTIGRAVITY.md` (raiz do bundle) ou `prompts/SETUP-WINDOWS-ANTIGRAVITY.md` no repositório. Este runbook cobre Linux/macOS com OpenCode.
+
 1. `KIT_ROOT` é o argumento do slash command (padrão `./opencode-knowledge-stack-kit`); `PROJECT_ROOT` é o diretório do projeto aberto no OpenCode. Não confunda os dois.
 2. Confirme a raiz Git e inspecione os arquivos existentes sem imprimir segredos. Faça plano curto.
 3. Requisitos: Python >=3.10 para o runtime vetorial; Python 3.11.5–3.14 para o Graphify atual; Node >=18 para instalação Caveman; Node >=22.13 para recursos CLI que exijam essa versão; Git e OpenCode. `uv` é recomendado para isolar Graphify.

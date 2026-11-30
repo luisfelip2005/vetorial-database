@@ -42,7 +42,13 @@ Modelo de embeddings: `intfloat/multilingual-e5-small`, 384 dimensões, CPU, cac
 
 | Artefato | SHA-256 |
 |---|---|
-| `bundle/knowledge-stack-bundle-20261130.tar.gz` | `5d4bc83c58c2ec86ee906bc403f06f5f410f6e1ddd675c86d7dff4e5f897335d` |
+| `bundle/knowledge-stack-bundle-20261130.tar.gz` | `1dea3a8e3dda343cdd3c19908717fc6f49ac4cabbdd0c083410cdfd9b41b39d6` |
+
+## Plataformas
+
+- Linux/macOS com OpenCode: instalação validada neste host (tabelas acima).
+- Windows x64 com Google Antigravity: assets de setup incluídos (`prompts/SETUP-WINDOWS-ANTIGRAVITY.md`, `install_antigravity_mcp.py`, `install_antigravity_rules.py`, `tools/ks.py`, `tools/ks.cmd`). Scripts validados por testes unitários e dry-run em Linux; execução completa em Windows fica pendente de validação no host da empresa.
+- O lock de indexação usa `fcntl` em POSIX e `msvcrt` em Windows. `chmod` é best-effort onde o sistema não suporta POSIX.
 
 ## Configuração efetiva
 

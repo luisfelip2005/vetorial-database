@@ -42,11 +42,26 @@ Grafo (Graphify) e memória vetorial são rotas distintas: grafo para estrutura 
 | `integrations/graphify/` | plugin OpenCode + skill oficial instalada |
 | `integrations/caveman/` | plugin, comandos e skills instalados; upstream pinado em `pin.json` |
 | `tools/ks` | atalho de operação (`index`, `search`, `stats`, `verify`, `backup`, `repair`, `optimize`, `log`) |
-| `prompts/` | runbook de instalação, prompt de setup e prompt de auditoria |
+| `tools/ks.py`, `tools/ks.cmd` | o mesmo atalho em versão portátil para Windows |
+| `prompts/` | runbooks: instalação Linux, setup Windows/Antigravity, prompts de setup e auditoria |
 | `docs/` | documentos curados de exemplo: arquitetura, ADR, runbook |
 | `bundle/` | tarball pronto para replicar em outra máquina + SHA-256 |
 
 Não inclui: `.venv` (1,5 GB), modelo E5 (471 MB), banco e backups (dados). Tudo isso é recriado pelo runbook.
+
+## Windows com Google Antigravity
+
+O mesmo runtime roda no Windows x64. O setup da empresa usa Antigravity como host e MCP stdio local:
+
+- Runbook executável pelo agente: `prompts/SETUP-WINDOWS-ANTIGRAVITY.md`.
+- Prompt curto para colar no Antigravity: `prompts/ANTIGRAVITY-WINDOWS-PROMPT.md`.
+- Config MCP: `%USERPROFILE%\.gemini\config\mcp_config.json` (escopo global) ou `<projeto>\.agents\mcp_config.json` (workspace).
+- Regras: `AGENTS.md` na raiz do projeto. Skill: `.agents\skills\vector-memory\SKILL.md`.
+- Instaladores: `kit\scripts\install_antigravity_mcp.py` e `kit\scripts\install_antigravity_rules.py`, ambos com dry-run, backup e merge.
+- Operação: `bin\ks.cmd` (`index`, `search`, `health`, `verify`, `backup`).
+- Sem systemd: automação opcional via Task Scheduler (`schtasks`), documentada no runbook.
+
+Escopo MCP `global` deixa a memória disponível em todos os workspaces; `workspace` limita ao projeto `%USERPROFILE%\knowledge`. Escolha conforme a política da empresa. O texto recuperado entra no contexto do modelo do Antigravity; não indexe dado que não possa ir ao provedor aprovado.
 
 ## Operação
 

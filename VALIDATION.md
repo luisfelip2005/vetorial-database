@@ -26,6 +26,18 @@ Data: 2026-11-30. Escopo: instalação local em `~/knowledge`, OpenCode 2.4.3, G
 | Permissões | `700` em `.local`, `600` em banco/backup/env | `stat` |
 | Scan de segredos | nenhum achado | grep por chaves/segredos em `kit/`, plugins, configs |
 | Bundle | SHA-256 confere e extrai limpo | `sha256sum -c`, extração em `/tmp` |
+| Instaladores Antigravity | merge, backup, idempotência e conflito preservados | `kit/tests/test_antigravity_setup.py` (7 testes) |
+| `ks.py` portátil | `path` e `health` corretos | execução em Linux apontando para `~/knowledge` |
+
+## Windows e Antigravity
+
+Não executado neste host Linux. O que foi validado:
+
+- Scripts `install_antigravity_mcp.py` e `install_antigravity_rules.py`: merge preservando servidores existentes, backup com timestamp, dry-run, aborto em JSON inválido, marcadores incompletos e idempotência.
+- `tools/ks.py`: resolve `KS_ROOT`, escolhe `Scripts\python.exe` ou `bin/python`, chama o CLI e devolve o código de saída.
+- Runtime: lock de indexação com `msvcrt` no Windows, `chmod` tolerante a falha, wheel `sqliteai-vector` win_amd64 disponível, `torch` com wheel cp314 win_amd64.
+
+Pendente no host Windows: criação de venv, download do modelo, registro do MCP no Antigravity e chamada real das seis ferramentas. O runbook `prompts/SETUP-WINDOWS-ANTIGRAVITY.md` cobre esses gates.
 
 ## Avaliação de recuperação
 

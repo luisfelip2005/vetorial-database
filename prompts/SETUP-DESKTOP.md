@@ -2,6 +2,8 @@
 
 Runbook canônico. Substitui o `SETUP.md` do kit original, que continua em `kit/SETUP.md` como referência histórica.
 
+Windows com Google Antigravity: use `prompts/SETUP-WINDOWS-ANTIGRAVITY.md`. Este runbook cobre Linux/macOS com OpenCode.
+
 ---
 
 ## 0. O que é e onde fica

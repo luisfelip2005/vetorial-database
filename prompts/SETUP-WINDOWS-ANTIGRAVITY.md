@@ -1,0 +1,278 @@
+# SETUP — Knowledge Stack no Windows com Google Antigravity
+
+Runbook executado pelo agente do Antigravity em uma estação Windows da empresa. Cada passo tem um gate. Não avance com gate vermelho.
+
+## Contrato de execução
+
+Regras obrigatórias para quem executa este runbook:
+
+1. Não peça elevação. Não use `runas`, `sudo`, `Start-Process -Verb RunAs`, nem administrador.
+2. Não altere `PATH`, registro do Windows, `ExecutionPolicy`, Defender, firewall, proxy do sistema ou variáveis de ambiente globais.
+3. Escreva somente em:
+   - `%USERPROFILE%\knowledge` (projeto, banco, venv, documentos)
+   - `%USERPROFILE%\.gemini\config\mcp_config.json` (config MCP, com backup)
+   - `%USERPROFILE%\.cache\huggingface` (cache do modelo)
+   - pasta do kit, somente leitura
+4. Faça backup antes de qualquer arquivo existente. Nunca sobrescreva `AGENTS.md` ou `mcp_config.json` sem o backup que os scripts já criam.
+5. Não instale Caveman, Graphify, gateway, proxy, MCP remoto, serviço do Windows nem driver. Este setup é local: SQLite + modelo E5 em CPU + MCP stdio.
+6. Nunca imprima conteúdo de `.env`, token, credencial, log ou documento de `knowledge/`. Não envie `knowledge/` para serviço externo. O único destino do texto recuperado é o modelo do próprio Antigravity.
+7. Pare e peça decisão humana quando: Python 3.10–3.14 x64 ausente, disco livre abaixo de 4 GB, proxy bloquear PyPI/HuggingFace, `mcp_config.json` inválido, política da empresa proibir MCP ou modelo externo, ou qualquer saída inesperada.
+8. Não use `--force`, `--replace-conflicts` ou `--replace` sem revisar a diferença antes.
+9. Rode um bloco por vez. Cole a saída resumida e valide o gate antes do próximo bloco.
+
+## Variáveis do setup
+
+Confirme e ajuste antes de rodar:
+
+```powershell
+$ProjectRoot = Join-Path $env:USERPROFILE 'knowledge'
+$KitRoot = (Resolve-Path '.\kit' -ErrorAction SilentlyContinue).Path
+if (-not $KitRoot) { $KitRoot = (Resolve-Path '.\knowledge-stack\kit' -ErrorAction SilentlyContinue).Path }
+if (-not $KitRoot) { throw 'Kit não encontrado. Informe o caminho da pasta kit do repositório ou bundle.' }
+$McpGlobal = Join-Path $env:USERPROFILE '.gemini\config\mcp_config.json'
+$McpWorkspace = Join-Path $ProjectRoot '.agents\mcp_config.json'
+$KitRoot
+```
+
+Se o usuário informou outro caminho para o kit ou para o projeto, use o caminho informado e registre no relatório final.
+
+## Passo 1 — Pré-checagem
+
+```powershell
+[Environment]::Is64BitOperatingSystem
+py -0p
+Get-PSDrive C | Select-Object Used,Free
+Test-Path (Join-Path $KitRoot 'scripts\install_project_payload.py')
+Test-Path (Join-Path $KitRoot 'scripts\bootstrap_local.py')
+```
+
+Gate:
+- Windows x64.
+- Uma versão entre Python 3.10 e 3.14, x64. Prefira 3.13; aceite 3.12, 3.14, 3.11 ou 3.10.
+- Pelo menos 4 GB livres.
+- Os dois scripts existem.
+
+Escolha o executável e registre:
+
+```powershell
+# Troque 3.13 pela versão encontrada, se necessário.
+$PythonExe = (py -3.13 -c "import sys; print(sys.executable)").Trim()
+$PythonExe
+$PythonExe = $PythonExe.Trim('"')
+& $PythonExe -c "import sys, platform; print(sys.version); print(platform.machine())"
+```
+
+Se `py` não existir, use `python` e confirme `python -c "import sys; print(sys.version)"`. Se a versão for 32 bits (`x86`), pare.
+
+## Passo 2 — Instalar o payload do runtime
+
+```powershell
+New-Item -ItemType Directory -Force $ProjectRoot | Out-Null
+& $PythonExe (Join-Path $KitRoot 'scripts\install_project_payload.py') --target $ProjectRoot --dry-run
+```
+
+Revise a saída. Depois:
+
+```powershell
+& $PythonExe (Join-Path $KitRoot 'scripts\install_project_payload.py') --target $ProjectRoot
+```
+
+Gate: existe `$ProjectRoot\.opencode\knowledge-stack\vector_memory\__init__.py`. Nenhum conflito inesperado foi sobrescrito.
+
+## Passo 3 — Criar venv e dependências
+
+```powershell
+Push-Location $ProjectRoot
+& $PythonExe (Join-Path $KitRoot 'scripts\bootstrap_local.py')
+$BootstrapExit = $LASTEXITCODE
+Pop-Location
+$BootstrapExit
+```
+
+Esse passo baixa torch CPU, sentence-transformers, MCP SDK, NumPy e sqliteai-vector do PyPI. Pode levar vários minutos.
+
+Se a empresa exige espelho interno do PyPI, use o `PIP_INDEX_URL` já configurado pela TI. Não passe `--index-url`, `--extra-index-url` ou `--trusted-host` não aprovados.
+
+Gate:
+- `$BootstrapExit` igual a `0`.
+- `Bootstrap local concluído.` impresso.
+- Existe `$ProjectRoot\.venv\Scripts\python.exe`.
+
+```powershell
+& (Join-Path $ProjectRoot '.venv\Scripts\python.exe') -c "import sqlite_vector.binaries, sentence_transformers, mcp, numpy; print('imports ok')"
+```
+
+## Passo 4 — Instalar o atalho `ks`
+
+```powershell
+$KsSource = Join-Path (Split-Path $KitRoot -Parent) 'tools\ks.py'
+if (-not (Test-Path $KsSource)) { $KsSource = Join-Path (Split-Path $KitRoot -Parent) 'bin\ks.py' }
+$KsCmdSource = Join-Path (Split-Path $KsSource -Parent) 'ks.cmd'
+Test-Path $KsSource
+Test-Path $KsCmdSource
+New-Item -ItemType Directory -Force (Join-Path $ProjectRoot 'bin') | Out-Null
+Copy-Item $KsSource (Join-Path $ProjectRoot 'bin\ks.py') -Force
+Copy-Item $KsCmdSource (Join-Path $ProjectRoot 'bin\ks.cmd') -Force
+& (Join-Path $ProjectRoot 'bin\ks.cmd') path
+```
+
+Gate: imprime `%USERPROFILE%\knowledge` e termina com código 0.
+
+## Passo 5 — Baixar o modelo e validar o runtime
+
+```powershell
+& (Join-Path $ProjectRoot 'bin\ks.cmd') warmup
+& (Join-Path $ProjectRoot 'bin\ks.cmd') health
+```
+
+O primeiro comando baixa ~471 MB para `%USERPROFILE%\.cache\huggingface`. Aquece o modelo em ~90 s nesta classe de máquina.
+
+Gate:
+- `warmup` retorna `"ready": true` (ou `model_ready: true`).
+- `health` retorna `"ok": true` e `"problems": []`.
+
+Se a rede corporativa bloquear o HuggingFace, pare. Não desative verificação TLS, não use espelho não aprovado e não baixe modelo de fonte alternativa.
+
+## Passo 6 — Instalar regras e skill do Antigravity
+
+```powershell
+& $PythonExe (Join-Path $KitRoot 'scripts\install_antigravity_rules.py') --project-root $ProjectRoot --dry-run
+& $PythonExe (Join-Path $KitRoot 'scripts\install_antigravity_rules.py') --project-root $ProjectRoot
+```
+
+Isso cria ou mescla:
+
+- `$ProjectRoot\AGENTS.md` com bloco `<!-- BEGIN KNOWLEDGE STACK ANTIGRAVITY -->`.
+- `$ProjectRoot\.agents\skills\vector-memory\SKILL.md`.
+
+Gate: os dois caminhos existem. Se `AGENTS.md` já existia, o script imprimiu o caminho do backup.
+
+Abra `%USERPROFILE%\knowledge` como workspace no Antigravity para que `AGENTS.md` e `.agents/skills` sejam descobertos.
+
+## Passo 7 — Registrar o MCP no Antigravity
+
+Decisão humana obrigatória antes deste passo:
+
+- `global` — memória disponível em todos os workspaces da máquina. Recomendado para memória central da empresa.
+- `workspace` — memória disponível somente quando o workspace for `%USERPROFILE%\knowledge`. Mais restrito.
+
+Pergunte ao usuário e use o escopo escolhido. Nunca registre os dois.
+
+```powershell
+# Exemplo com global. Troque por workspace se a política da empresa exigir.
+& $PythonExe (Join-Path $KitRoot 'scripts\install_antigravity_mcp.py') --project-root $ProjectRoot --scope global --dry-run
+```
+
+Revise o JSON impresso. Depois:
+
+```powershell
+& $PythonExe (Join-Path $KitRoot 'scripts\install_antigravity_mcp.py') --project-root $ProjectRoot --scope global
+Get-Content $McpGlobal -Raw | ConvertFrom-Json | Out-Null
+```
+
+Gate:
+- JSON válido.
+- Entrada `mcpServers.project_memory` com `command` apontando para `$ProjectRoot\.venv\Scripts\python.exe`.
+- `enabledTools` com exatamente as seis ferramentas `memory_*`.
+- Backup impresso quando o arquivo já existia.
+
+No Antigravity: **Customizations → Installed → MCP Servers**. Se o servidor não aparecer, use **View raw config** para confirmar o arquivo em uso e reinicie o servidor.
+
+Gate final do MCP:
+- Servidor `project_memory` conectado.
+- Seis ferramentas listadas.
+- Uma chamada `memory_stats` responde. A permissão MCP deve aparecer como **Ask**; aprove manualmente.
+
+## Passo 8 — Primeiro índice e prova de busca
+
+Coloque documentos curados em `$ProjectRoot\knowledge\{architecture,decisions,apis,runbooks}` antes deste passo. Não copie documentos internos para o chat.
+
+```powershell
+& (Join-Path $ProjectRoot 'bin\ks.cmd') index --dry-run
+& (Join-Path $ProjectRoot 'bin\ks.cmd') index
+& (Join-Path $ProjectRoot 'bin\ks.cmd') stats
+```
+
+Gate:
+- `index` termina com código 0.
+- `stats.documents` maior que zero, se houver documentos.
+- `stats.missing_documents` igual a zero.
+
+Prova de busca:
+
+```powershell
+& (Join-Path $ProjectRoot 'bin\ks.cmd') search "decisão de arquitetura" --top-k 2
+```
+
+Gate: retorna pelo menos um trecho com `source` dentro de `knowledge/`.
+
+## Passo 9 — Permissões recomendadas
+
+Mantenha o preset **Default** ou **Request Review**. Não use **Turbo**.
+
+- MCP continua em **Ask** por padrão. Não adicione `mcp(*)` à lista Allow.
+- Se quiser menos prompts, libere somente leitura: `mcp(project_memory/memory_search)` e `mcp(project_memory/memory_get)`.
+- `memory_index` grava no banco: deixe em Ask.
+- Não crie regra Allow para `command(*)`.
+
+## Passo 10 — Automação opcional (Task Scheduler)
+
+Só execute com aprovação explícita. Cria tarefas do usuário atual, sem administrador.
+
+```powershell
+$VenvPy = Join-Path $ProjectRoot '.venv\Scripts\python.exe'
+$KsPy = Join-Path $ProjectRoot 'bin\ks.py'
+$IndexCmd = '"' + $VenvPy + '" "' + $KsPy + '" index'
+$BackupCmd = '"' + $VenvPy + '" "' + $KsPy + '" backup --keep 14'
+$IndexCmd
+$BackupCmd
+```
+
+Revise os dois comandos impressos. Depois:
+
+```powershell
+schtasks /Create /TN "KnowledgeStack\Index" /SC MINUTE /MO 5 /TR $IndexCmd /F
+schtasks /Create /TN "KnowledgeStack\Backup" /SC DAILY /ST 03:10 /TR $BackupCmd /F
+schtasks /Query /TN "KnowledgeStack\Index"
+schtasks /Query /TN "KnowledgeStack\Backup"
+```
+
+Se `schtasks` retornar acesso negado, pare. Não tente elevar. Automação é opcional; o setup funciona sem ela.
+
+## Passo 11 — Relatório de auditoria
+
+Crie `$ProjectRoot\SETUP-ANTIGRAVITY-RESULT.md` com:
+
+- data e hora local;
+- versão do Windows e arquitetura;
+- caminho e versão do Python (`$PythonExe`);
+- caminho do kit e commit/tag, se for repositório Git;
+- caminho do projeto e do venv;
+- resultado de `ks health` sem dados sensíveis (apenas `ok`, `problems`, contagens);
+- escopo MCP escolhido (`global` ou `workspace`) e caminho do arquivo;
+- caminho do backup do `mcp_config.json`, se houve;
+- quantidade de ferramentas MCP conectadas;
+- tarefas agendadas criadas, se houver;
+- lista do que não foi instalado: Caveman, Graphify, gateway, MCP remoto, serviço Windows.
+
+Não inclua conteúdo de documentos, tokens, caminhos de rede interna nem credenciais.
+
+## Rollback
+
+```powershell
+# Remove a entrada MCP (com backup)
+& $PythonExe (Join-Path $KitRoot 'scripts\install_antigravity_mcp.py') --project-root $ProjectRoot --scope global --remove
+
+# Remove apenas arquivos que o setup criou
+Remove-Item (Join-Path $ProjectRoot '.agents\skills\vector-memory') -Recurse -Force -ErrorAction SilentlyContinue
+```
+
+Para `AGENTS.md`, restaure o backup impresso no Passo 6. Para apagar o projeto inteiro, peça confirmação humana explícita; `Remove-Item $ProjectRoot -Recurse` é irreversível.
+
+## O que não fazer
+
+- Não instale nem ative Caveman, `gateway.caveman.so`, roteamento, proxy ou MCP remoto.
+- Não use skills de nuvem, mesmo que apareçam instaladas em `~/.agents/skills`.
+- Não coloque `knowledge/` em repositório público, chat, issue ou e-mail.
+- Não rode `pip install` fora do venv, nem com `--trusted-host`.
+- Não altere modelo, dimensão, chunking ou schema sem backup e aprovação.

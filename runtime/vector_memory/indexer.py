@@ -79,25 +79,51 @@ def _missing_embedding_keys(
 @contextmanager
 def _index_lock(settings) -> Iterator[None]:
     """Serializa indexações (timer + manual) para não disputar o banco."""
-    try:
-        import fcntl
-    except ImportError:  # Windows: sem flock, segue sem serializar
-        yield
-        return
-
     lock_path = settings.db_path.parent / "index.lock"
     lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("a+") as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise RuntimeError(
-                "Outra indexação está em andamento; aguarde e tente de novo."
-            ) from exc
-        try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+    try:
+        import fcntl
+    except ImportError:
+        fcntl = None  # Windows
+    try:
+        import msvcrt
+    except ImportError:
+        msvcrt = None  # POSIX
+
+    with lock_path.open("a+b") as handle:
+        if fcntl is not None:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError as exc:
+                raise RuntimeError(
+                    "Outra indexação está em andamento; aguarde e tente de novo."
+                ) from exc
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+            return
+
+        if msvcrt is not None:
+            # msvcrt trava um byte a partir da posição atual; o arquivo pode nascer vazio.
+            if handle.seek(0, 2) == 0:
+                handle.write(b"\0")
+                handle.flush()
+            handle.seek(0)
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                raise RuntimeError(
+                    "Outra indexação está em andamento; aguarde e tente de novo."
+                ) from exc
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            return
+
+        yield
 
 
 def index_path(

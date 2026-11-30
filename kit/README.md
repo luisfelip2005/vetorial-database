@@ -52,6 +52,18 @@ O comando foi criado para funcionar antes da instalação dos agentes especialis
 
 Se preferir, abra `SETUP.md` e execute as etapas manualmente. **Não execute `install_project_payload.py` com o diretório do kit como alvo.**
 
+### Windows com Google Antigravity
+
+O kit também instala o runtime em Windows x64 sem OpenCode. O host é o Antigravity, e a memória é exposta por MCP stdio local:
+
+- Runbook completo e executável pelo agente: `SETUP-WINDOWS-ANTIGRAVITY.md` na raiz do bundle, ou `prompts/SETUP-WINDOWS-ANTIGRAVITY.md` no repositório.
+- Registro do MCP com backup e merge: `python scripts\install_antigravity_mcp.py --project-root %USERPROFILE%\knowledge --scope global` (ou `--scope workspace`).
+- Regras `AGENTS.md` e skill `.agents\skills\vector-memory`: `python scripts\install_antigravity_rules.py --project-root %USERPROFILE%\knowledge`.
+- Operação diária: `bin\ks.cmd index|search|health|verify|backup`.
+- Automação: Task Scheduler opcional (`schtasks`), sem administrador e sem serviço.
+
+Nunca registre os escopos global e workspace ao mesmo tempo. O texto recuperado entra no contexto do modelo do Antigravity; não indexe dado que não possa ir ao provedor aprovado.
+
 ## O que é instalado
 
 ### Agentes

@@ -111,6 +111,16 @@ journalctl --user -u ks-index.service -n 20 --no-pager
 
 Indexar sem mudança custa ~3 ms de SQLite e não carrega o modelo. Ao editar um arquivo, só os chunks alterados são re-embeddados; chunks idênticos reaproveitam o vetor guardado (`reused_chunks` no JSON). `--prune` continua manual de propósito: o `ks health` denuncia documentos sem arquivo em `knowledge/`, então rode `ks index --prune` depois de remover ou renomear em lote. Prune com `knowledge/` vazio aborta em vez de zerar o índice.
 
+### Windows com Google Antigravity
+
+Não há systemd no Windows. O mesmo runtime roda com Python do venv e MCP stdio:
+
+- Config MCP: `%USERPROFILE%\.gemini\config\mcp_config.json` (global) ou `<projeto>\.agents\mcp_config.json` (workspace).
+- Regras: `AGENTS.md` na raiz do projeto. Skill: `.agents\skills\vector-memory\SKILL.md`.
+- Operação: `bin\ks.cmd index|search|health|verify|backup`.
+- Automação opcional: Task Scheduler (`schtasks`), tarefas do usuário, sem administrador.
+- Runbook e prompt: `prompts/SETUP-WINDOWS-ANTIGRAVITY.md` e `prompts/ANTIGRAVITY-WINDOWS-PROMPT.md`.
+
 ## Grafo do projeto (Graphify)
 
 Gerar ou atualizar é o mesmo comando, na raiz do projeto:

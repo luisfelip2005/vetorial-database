@@ -1,0 +1,21 @@
+{
+  "mcpServers": {
+    "project_memory": {
+      "command": "C:\\Users\\<seu-usuario>\\knowledge\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "vector_memory.mcp_server"],
+      "cwd": "C:\\Users\\<seu-usuario>\\knowledge",
+      "env": {
+        "PYTHONPATH": "C:\\Users\\<seu-usuario>\\knowledge\\.opencode\\knowledge-stack"
+      },
+      "timeoutSeconds": 600,
+      "enabledTools": [
+        "memory_search",
+        "memory_get",
+        "memory_index",
+        "memory_health",
+        "memory_warmup",
+        "memory_stats"
+      ]
+    }
+  }
+}

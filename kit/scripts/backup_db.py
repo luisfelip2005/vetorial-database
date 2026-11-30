@@ -24,7 +24,10 @@ def main() -> None:
 
     backup_dir = settings.db_path.parent / "backups"
     backup_dir.mkdir(parents=True, exist_ok=True)
-    backup_dir.chmod(0o700)
+    try:
+        backup_dir.chmod(0o700)
+    except OSError:
+        pass  # Windows/FAT sem suporte a POSIX; segue sem endurecer
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     destination = backup_dir / f"vector-memory-{stamp}.db"
 
@@ -39,7 +42,10 @@ def main() -> None:
     finally:
         target.close()
         source.close()
-    destination.chmod(0o600)
+    try:
+        destination.chmod(0o600)
+    except OSError:
+        pass  # Windows/FAT sem suporte a POSIX; segue sem endurecer
     print(f"Backup íntegro criado: {destination}")
 
     if args.keep > 0:
