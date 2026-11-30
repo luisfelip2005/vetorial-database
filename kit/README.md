@@ -103,7 +103,7 @@ PYTHONPATH=.opencode/knowledge-stack .venv/bin/python .opencode/knowledge-stack/
 
 Windows: use `.venv\Scripts\python.exe` e defina `PYTHONPATH=.opencode/knowledge-stack` no ambiente antes dos comandos.
 
-A configuração MCP `project_memory` é local (stdio) e oferece três ferramentas: busca, indexação e estatísticas. No OpenCode Code Mode padrão, os nomes aparecem agrupados como `project_memory.memory_search`, `project_memory.memory_index` e `project_memory.memory_stats`. Não adicione `enabled: true` ao servidor MCP; a ausência de `disabled: true` significa que está habilitado.
+A configuração MCP `project_memory` é local (stdio) e oferece seis ferramentas: `memory_search`, `memory_get`, `memory_index`, `memory_health`, `memory_warmup` e `memory_stats`. No OpenCode Code Mode padrão, os nomes aparecem agrupados como `project_memory.memory_search`, por exemplo. Não adicione `enabled: true` ao servidor MCP; a ausência de `disabled: true` significa que está habilitado. O modelo aquece em background; `memory_search` em `mode=auto` usa FTS5 enquanto isso.
 
 ## Boas práticas de recuperação
 

@@ -21,7 +21,7 @@ O kit original instala o payload na raiz do projeto aberto no OpenCode. A primei
 - Separação de responsabilidades: conhecimento curado não se mistura com arquivos baixados.
 - Uma base única evita fragmentar decisões entre vários bancos por projeto e permite consultar o mesmo conhecimento de qualquer sessão.
 - Caminhos absolutos no MCP eliminam dependência do diretório de trabalho da sessão.
-- `torch` CPU-only reduz o venv de 5,8 GB para 1,5 GB e o pico de RAM de 1325 MB para 958 MB, sem perda de velocidade relevante: a busca quente fica em 22 ms e a carga do modelo em 7,8 s, uma vez por processo.
+- `torch` CPU-only reduz o venv de 5,8 GB para 1,5 GB e o pico de RAM de 1325 MB para 958 MB, sem perda de velocidade relevante: a busca quente fica em dezenas de ms; a carga do modelo foi medida em ~93 s neste host e roda em background no MCP.
 - Busca exata é o baseline mensurável; com até 50 mil chunks o custo fica abaixo de 35 ms, então quantização aproximada só adicionaria risco de recall.
 
 ## Consequências

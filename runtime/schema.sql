@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS memory_chunks (
     source_path TEXT NOT NULL,
     content TEXT NOT NULL CHECK (length(trim(content)) > 0),
     token_count INTEGER NOT NULL CHECK (token_count > 0),
+    start_line INTEGER,
+    end_line INTEGER,
     content_sha256 TEXT NOT NULL,
     embedding BLOB NOT NULL,
     embedding_model TEXT NOT NULL,

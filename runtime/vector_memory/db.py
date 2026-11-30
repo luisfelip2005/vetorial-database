@@ -30,6 +30,16 @@ def _create_schema(conn: sqlite3.Connection) -> None:
         raise RuntimeError(f"Schema não encontrado: {schema_path}")
     conn.executescript(schema_path.read_text(encoding="utf-8"))
 
+    # Bancos criados antes de v6 ganham as colunas sem perder dados. O bump de
+    # chunking_version força a reindexação dos documentos na próxima indexação.
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(memory_chunks)").fetchall()
+    }
+    for name in ("start_line", "end_line"):
+        if name not in columns:
+            conn.execute(f"ALTER TABLE memory_chunks ADD COLUMN {name} INTEGER")
+    conn.commit()
+
     # External-content FTS5 precisa de rebuild na primeira instalação ou atualização.
     ready = conn.execute(
         "SELECT value FROM memory_metadata WHERE key = 'fts_ready'"

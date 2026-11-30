@@ -6,8 +6,9 @@ from collections import Counter
 from pathlib import Path
 
 from .db import connect, fts_integrity, optimize_database, rebuild_fts
+from .embeddings import warmup_model
 from .indexer import index_path
-from .search import memory_stats, search_memory
+from .search import get_memory, memory_health, memory_stats, search_memory
 from .settings import load_settings
 
 
@@ -59,7 +60,11 @@ def _log_report() -> dict:
     empty = sum(1 for item in entries if int(item.get("returned", 0)) == 0)
     tops = [float((item.get("scores") or [0])[0]) for item in entries if item.get("scores")]
     low = sum(1 for score in tops if score < 0.70)
-    tokens = [int(item.get("tokens", 0)) for item in entries if int(item.get("tokens", 0)) > 0]
+    tokens = [
+        int(item.get("returned_tokens", item.get("tokens", 0)))
+        for item in entries
+        if int(item.get("returned_tokens", item.get("tokens", 0))) > 0
+    ]
     sources: Counter[str] = Counter()
     for item in entries:
         sources.update(item.get("sources", []))
@@ -83,6 +88,14 @@ def _log_report() -> dict:
         "avg_top1_score": round(sum(tops) / len(tops), 3) if tops else None,
         "avg_tokens": round(sum(tokens) / len(tokens), 1) if tokens else 0,
         "token_samples": len(tokens),
+        "saved_tokens_sum": sum(
+            int(item.get("saved_tokens", 0)) for item in entries
+        ),
+        "saved_tokens_mean": round(
+            sum(int(item.get("saved_tokens", 0)) for item in entries) / len(entries), 1
+        ),
+        "saved_tokens_basis": "corpus_tokens - returned_tokens por busca; não é economia única acumulada",
+        "degraded_searches": sum(1 for item in entries if item.get("degraded")),
         "top_sources": sources.most_common(5),
         "hints": hints,
     }
@@ -99,6 +112,10 @@ def main() -> None:
         "--prune", action="store_true",
         help="Remove do índice documentos ausentes; permitido somente ao sincronizar knowledge/ inteira.",
     )
+    index_parser.add_argument(
+        "--dry-run", action="store_true",
+        help="Mostra o que mudaria sem carregar embeddings nem escrever no banco.",
+    )
 
     search_parser = sub.add_parser("search", help="Pesquisa a memória semântica e lexical")
     search_parser.add_argument("query")
@@ -108,6 +125,17 @@ def main() -> None:
         default=None,
         help="Quantidade de trechos (1-8). Sem flag, usa VECTOR_MEMORY_DEFAULT_TOP_K.",
     )
+    search_parser.add_argument(
+        "--mode",
+        choices=("auto", "semantic", "lexical"),
+        default="auto",
+        help="auto usa FTS5 se o modelo ainda não estiver quente; semantic espera o modelo.",
+    )
+    search_parser.add_argument("--per-source", type=int, default=None, help="Máximo de trechos por documento (1-6).")
+    search_parser.add_argument("--source-prefix", default=None, help="Restringe a uma pasta, ex.: architecture/.")
+    search_parser.add_argument("--max-tokens", type=int, default=None, help="Orçamento total de tokens da resposta.")
+    search_parser.add_argument("--max-chars", type=int, default=None, help="Teto de caracteres por trecho.")
+    search_parser.add_argument("--min-score", type=float, default=None, help="Corte de score (0 desliga).")
 
     repair_parser = sub.add_parser("repair", help="Verifica o FTS5 e reconstrói se estiver inconsistente")
     repair_parser.add_argument(
@@ -124,6 +152,14 @@ def main() -> None:
     log_parser.add_argument("--stats", action="store_true", help="Resumo agregado em vez das entradas.")
     log_parser.add_argument("--report", action="store_true", help="Diagnóstico com dicas de ajuste.")
 
+    get_parser = sub.add_parser("get", help="Expande um documento indexado a partir de um chunk")
+    get_parser.add_argument("source")
+    get_parser.add_argument("--chunk", type=int, default=None, help="Índice do chunk (0-based).")
+    get_parser.add_argument("--neighbors", type=int, default=1, help="Chunks vizinhos (0-3).")
+    get_parser.add_argument("--max-tokens", type=int, default=1200, help="Orçamento total (200-4000).")
+
+    sub.add_parser("warmup", help="Carrega o modelo de embeddings no processo atual")
+    sub.add_parser("health", help="Diagnóstico de integridade, modelo e chunking")
     sub.add_parser("stats", help="Exibe estatísticas do banco")
 
     args = parser.parse_args()
@@ -132,9 +168,30 @@ def main() -> None:
             args.path,
             recursive=not args.no_recursive,
             prune=args.prune,
+            dry_run=args.dry_run,
         )
     elif args.command == "search":
-        result = search_memory(args.query, top_k=args.top_k)
+        result = search_memory(
+            args.query,
+            top_k=args.top_k,
+            max_chars=args.max_chars,
+            max_tokens=args.max_tokens,
+            mode=args.mode,
+            per_source=args.per_source,
+            source_prefix=args.source_prefix,
+            min_score=args.min_score,
+        )
+    elif args.command == "get":
+        result = get_memory(
+            args.source,
+            chunk_index=args.chunk,
+            neighbors=args.neighbors,
+            max_tokens=args.max_tokens,
+        )
+    elif args.command == "warmup":
+        result = warmup_model()
+    elif args.command == "health":
+        result = memory_health()
     elif args.command == "repair":
         conn = connect()
         try:

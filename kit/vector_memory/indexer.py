@@ -4,7 +4,7 @@ import hashlib
 import uuid
 from pathlib import Path
 
-from .chunking import split_into_chunks
+from .chunking import chunking_version, split_into_chunks
 from .db import connect
 from .embeddings import embed_passages
 from .settings import load_settings
@@ -12,7 +12,6 @@ from .settings import load_settings
 SUPPORTED_SUFFIXES = {".md", ".mdx", ".txt", ".rst"}
 MAX_FILE_BYTES = 2 * 1024 * 1024
 EXCLUDED_DIRS = {".git", ".venv", "venv", "node_modules", "dist", "build", ".local"}
-CHUNKING_VERSION = "structural-v5"
 
 
 def _safe_knowledge_path(raw_path: str | Path) -> Path:
@@ -59,8 +58,13 @@ def index_path(
     raw_path: str | Path,
     recursive: bool = True,
     prune: bool = False,
+    dry_run: bool = False,
 ) -> dict:
-    """Index curated docs. Pruning is opt-in and allowed only for full knowledge/ sync."""
+    """Index curated docs. Pruning is opt-in and allowed only for full knowledge/ sync.
+
+    `dry_run=True` reports what would change without writing, embedding or touching
+    the database. It is safe to call from the MCP before an expensive reindex.
+    """
     settings = load_settings()
     settings.knowledge_root.mkdir(parents=True, exist_ok=True)
     root = settings.knowledge_root.resolve()
@@ -71,11 +75,9 @@ def index_path(
         raise ValueError("--prune só é permitido ao sincronizar a pasta knowledge/ inteira recursivamente.")
 
     files = _candidate_files(target, recursive)
-    chunking_version = (
-        f"{CHUNKING_VERSION}-tokens-{settings.chunk_tokens}-overlap-{settings.overlap_tokens}"
-    )
+    current_chunking_version = chunking_version(settings)
     conn = connect()
-    indexed = skipped = ignored = pruned = 0
+    indexed = skipped = ignored = pruned = would_index = 0
     seen_paths: set[str] = set()
     changed_any = False
     try:
@@ -113,9 +115,13 @@ def index_path(
                 current
                 and current["content_sha256"] == content_hash
                 and current["embedding_model"] == settings.model_name
-                and current["chunking_version"] == chunking_version
+                and current["chunking_version"] == current_chunking_version
             ):
                 skipped += 1
+                continue
+
+            if dry_run:
+                would_index += 1
                 continue
 
             title = _title_from_content(path, content)
@@ -125,13 +131,13 @@ def index_path(
                 continue
             chunk_titles = [
                 f"{title} — {section}"[:200] if section and section != title else title
-                for _, _, section in pieces
+                for _, _, section, _, _ in pieces
             ]
             # O embedding inclui o título do chunk: o trecho sozinho perde o contexto do documento.
             vectors = embed_passages(
                 [
                     f"{chunk_title}\n{chunk_text}"
-                    for chunk_title, (chunk_text, _, _) in zip(
+                    for chunk_title, (chunk_text, _, _, _, _) in zip(
                         chunk_titles, pieces, strict=True
                     )
                 ]
@@ -144,13 +150,13 @@ def index_path(
                     "INSERT INTO memory_documents "
                     "(id, source_path, title, content_sha256, embedding_model, chunking_version) "
                     "VALUES (?, ?, ?, ?, ?, ?)",
-                    (document_id, rel_path, title, content_hash, settings.model_name, chunking_version),
+                    (document_id, rel_path, title, content_hash, settings.model_name, current_chunking_version),
                 )
                 conn.executemany(
                     "INSERT INTO memory_chunks "
                     "(document_id, chunk_index, title, source_path, content, token_count, "
-                    "content_sha256, embedding, embedding_model) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, vector_as_f32(?, ?), ?)",
+                    "start_line, end_line, content_sha256, embedding, embedding_model) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, vector_as_f32(?, ?), ?)",
                     [
                         (
                             document_id,
@@ -159,14 +165,18 @@ def index_path(
                             rel_path,
                             chunk_text,
                             token_count,
+                            start_line,
+                            end_line,
                             hashlib.sha256(chunk_text.encode("utf-8")).hexdigest(),
                             vector,
                             settings.dimension,
                             settings.model_name,
                         )
-                        for index, ((chunk_text, token_count, _), chunk_title, vector) in enumerate(
-                            zip(pieces, chunk_titles, vectors, strict=True)
-                        )
+                        for index, (
+                            (chunk_text, token_count, _, start_line, end_line),
+                            chunk_title,
+                            vector,
+                        ) in enumerate(zip(pieces, chunk_titles, vectors, strict=True))
                     ],
                 )
             indexed += 1
@@ -178,13 +188,16 @@ def index_path(
             ]
             stale_paths = [source for source in stored_paths if source not in seen_paths]
             if stale_paths:
-                with conn:
-                    conn.executemany(
-                        "DELETE FROM memory_documents WHERE source_path = ?",
-                        [(source,) for source in stale_paths],
-                    )
-                pruned = len(stale_paths)
-                changed_any = True
+                if dry_run:
+                    pruned = len(stale_paths)
+                else:
+                    with conn:
+                        conn.executemany(
+                            "DELETE FROM memory_documents WHERE source_path = ?",
+                            [(source,) for source in stale_paths],
+                        )
+                    pruned = len(stale_paths)
+                    changed_any = True
 
         if changed_any:
             with conn:
@@ -197,7 +210,10 @@ def index_path(
 
     return {
         "indexed_documents": indexed,
+        "would_index_documents": would_index,
         "unchanged_documents": skipped,
         "ignored_files": ignored,
         "pruned_documents": pruned,
+        "dry_run": dry_run,
+        "chunking_version": current_chunking_version,
     }

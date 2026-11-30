@@ -1,6 +1,6 @@
 # Manifesto de versões
 
-Gerado em 2026-11-29. Reproduz o estado exato da instalação validada.
+Gerado em 2026-11-30. Reproduz o estado exato da instalação validada.
 
 ## Ambiente
 
@@ -42,7 +42,7 @@ Modelo de embeddings: `intfloat/multilingual-e5-small`, 384 dimensões, CPU, cac
 
 | Artefato | SHA-256 |
 |---|---|
-| `bundle/knowledge-stack-bundle-20261129.tar.gz` | `d30e0394f35dc984b4dbd8f22eaa8bf2458572caef9db2392b13b7643d60104e` |
+| `bundle/knowledge-stack-bundle-20261130.tar.gz` | `064ac3e234fac12076759f9c3907b507134148f4509cfadac86248414241fd04` |
 
 ## Configuração efetiva
 
@@ -54,6 +54,10 @@ Modelo de embeddings: `intfloat/multilingual-e5-small`, 384 dimensões, CPU, cac
 - `VECTOR_MEMORY_OVERLAP_TOKENS=50`
 - `VECTOR_MEMORY_ADAPTIVE_K=1`
 - `VECTOR_MEMORY_ADAPTIVE_SCORE=0.70`
+- `VECTOR_MEMORY_PER_SOURCE=2`
+- `VECTOR_MEMORY_PER_SOURCE_ADAPTIVE=1`
+- `VECTOR_MEMORY_WARMUP=1`
+- `VECTOR_MEMORY_LEXICAL_FALLBACK=1`
 - `VECTOR_MEMORY_LOG=1`
 - `VECTOR_MEMORY_APPROXIMATE_SEARCH=0`
 - `VECTOR_MEMORY_MODEL=intfloat/multilingual-e5-small`
@@ -61,10 +65,10 @@ Modelo de embeddings: `intfloat/multilingual-e5-small`, 384 dimensões, CPU, cac
 
 ## Schema do banco
 
-`schema_version=1`, `fts_ready=true`, `quantization_ready=false`.
+`schema_version=1`, `fts_ready=true`, `quantization_ready=false`; `memory_chunks` inclui `start_line`/`end_line`.
 
 Tabelas: `memory_documents`, `memory_chunks`, `memory_chunks_fts` (FTS5 external-content), `memory_metadata`, tabelas internas do SQLite-Vector e shadow tables do FTS5.
 
 ## Chunking
 
-`structural-v5-tokens-350-overlap-50`: divisão por seção markdown, agrupamento de seções curtas, janela com sobreposição apenas em seção maior que o limite.
+`structural-v6-lines-tokens-350-overlap-50`: divisão por seção markdown, agrupamento de seções curtas, janela com sobreposição e intervalos de linha por chunk.

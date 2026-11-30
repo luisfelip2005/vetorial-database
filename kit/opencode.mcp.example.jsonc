@@ -11,7 +11,7 @@
           "PYTHONPATH": ".opencode/knowledge-stack"
         },
         "timeout": {
-          "startup": 90000,
+          "startup": 180000,
           "catalog": 30000,
           "execution": 180000
         }

@@ -2,57 +2,30 @@ from __future__ import annotations
 
 import sys
 
-from vector_memory.db import connect, fts_integrity
-from vector_memory.settings import load_settings
+from vector_memory.search import memory_health
 
 
 def main() -> int:
-    settings = load_settings()
-    conn = connect()
-    problems: list[str] = []
-    try:
-        version = conn.execute("SELECT vector_version()").fetchone()[0]
-        backend = conn.execute("SELECT vector_backend()").fetchone()[0]
-        documents = conn.execute("SELECT COUNT(*) FROM memory_documents").fetchone()[0]
-        chunks = conn.execute("SELECT COUNT(*) FROM memory_chunks").fetchone()[0]
-        models = [
-            row[0]
-            for row in conn.execute(
-                "SELECT DISTINCT embedding_model FROM memory_chunks ORDER BY embedding_model"
-            ).fetchall()
-        ]
-        metadata = {
-            row[0]: row[1] for row in conn.execute("SELECT key, value FROM memory_metadata")
-        }
-        integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
-        fts = fts_integrity(conn)
+    health = memory_health()
+    print("SQLite-Vector:", health["vector_version"])
+    print("Backend SIMD:", health["vector_backend"])
+    print("Banco:", health["database_file"])
+    print("Dimensão configurada:", health["embedding_dimension"])
+    print("Modelo configurado:", health["configured_model"])
+    print("Modelo quente:", "sim" if health["model_ready"] else "não")
+    print("Documentos:", health["documents"])
+    print("Chunks:", health["chunks"])
+    print("Tokens no corpus:", health["corpus_tokens"])
+    print("Modelos no índice:", ", ".join(health["embedding_models"]) or "(nenhum)")
+    print("Chunking no índice:", ", ".join(health["chunking_versions"]) or "(nenhum)")
+    print("Chunking atual:", health["current_chunking_version"])
+    print("Última indexação:", health["last_indexed_at"] or "(nenhuma)")
+    print("Integridade SQLite:", health["integrity"])
+    print("Integridade FTS5:", health["fts"])
+    print("fts_ready:", health["fts_ready"] or "(ausente)")
+    print("quantization_ready:", health["quantization_ready"] or "(não gerada)")
 
-        print("SQLite-Vector:", version)
-        print("Backend SIMD:", backend)
-        print("Banco:", settings.db_path)
-        print("Dimensão configurada:", settings.dimension)
-        print("Documentos:", documents)
-        print("Chunks:", chunks)
-        print("Modelos no índice:", ", ".join(models) or "(nenhum)")
-        print("Integridade SQLite:", integrity)
-        print("Integridade FTS5:", fts)
-        print("fts_ready:", metadata.get("fts_ready", "(ausente)"))
-        print("quantization_ready:", metadata.get("quantization_ready", "(não gerada)"))
-
-        if integrity != "ok":
-            problems.append(f"PRAGMA integrity_check retornou: {integrity}")
-        if fts != "ok":
-            problems.append(f"FTS5 inconsistente: {fts}. Rode: python -m vector_memory.cli repair")
-        if metadata.get("fts_ready") != "true":
-            problems.append("Marcador fts_ready ausente; o FTS5 reconstrói a cada conexão.")
-        if models and settings.model_name not in models:
-            problems.append(
-                f"Índice gerado com {models} mas VECTOR_MEMORY_MODEL={settings.model_name}. "
-                "Reindexe do zero antes de buscar."
-            )
-    finally:
-        conn.close()
-
+    problems = list(health["problems"])
     if problems:
         print("\nProblemas encontrados:")
         for problem in problems:

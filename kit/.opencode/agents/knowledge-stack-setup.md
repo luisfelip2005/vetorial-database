@@ -36,8 +36,8 @@ Você é responsável por executar o setup do kit no projeto atual. Seja conserv
 1. Leia `KIT_ROOT/opencode.mcp.example.jsonc`. Mescle apenas `mcp.servers.project_memory` no `opencode.json` ou `opencode.jsonc` já existente. OpenCode V2 usa `mcp.servers` e `type: "local"`; não adicione `enabled: true`.
 2. O servidor usa `.venv/bin/python` no Linux/macOS ou `.venv\Scripts\python.exe` no Windows, args `-m vector_memory.mcp_server`, `cwd: "."`, `environment.PYTHONPATH: ".opencode/knowledge-stack"` e timeout de startup/catalog/execution conforme template. Ajuste o caminho por OS.
 3. Preserve os outros MCP servers, providers, comments, JSONC e campos. Faça backup. Se não conseguir preservar JSONC com segurança, pare e explique a edição manual necessária, sem reserializar o arquivo inteiro.
-4. Não desabilite Code Mode: por padrão os tools MCP ficam agrupados. Com Code Mode, os nomes são `project_memory.memory_search`, `project_memory.memory_index` e `project_memory.memory_stats`; com `codemode:false`, os nomes ficam achatados (`project_memory_memory_search`, etc.).
-5. O MCP expõe três ferramentas pequenas. Não adicione servidores redundantes nem tools extra sem necessidade.
+4. Não desabilite Code Mode: por padrão os tools MCP ficam agrupados. Com Code Mode, os nomes são `project_memory.memory_search`, `memory_get`, `memory_index`, `memory_health`, `memory_warmup` e `memory_stats`; com `codemode:false`, os nomes ficam achatados (`project_memory_memory_search`, etc.).
+5. O MCP expõe seis ferramentas pequenas. Não adicione servidores redundantes nem tools extra sem necessidade.
 
 ### C. Instalar Graphify oficial
 

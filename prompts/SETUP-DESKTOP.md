@@ -312,6 +312,10 @@ Configuração em `.env.knowledge-stack`:
 | `VECTOR_MEMORY_MAX_RESULT_CHARS` | 1200 | teto de caracteres por trecho |
 | `VECTOR_MEMORY_MAX_RESULT_TOKENS` | 1200 | orçamento total de tokens por busca (trechos inteiros) |
 | `VECTOR_MEMORY_LOG` | 1 | log de recuperação em `.local/retrieval-log.jsonl` |
+| `VECTOR_MEMORY_PER_SOURCE` | 2 | trechos por documento |
+| `VECTOR_MEMORY_PER_SOURCE_ADAPTIVE` | 1 | sobe para 3 quando há 1–2 fontes |
+| `VECTOR_MEMORY_WARMUP` | 1 | aquece o modelo em background no MCP |
+| `VECTOR_MEMORY_LEXICAL_FALLBACK` | 1 | `mode=auto` usa FTS5 durante o warmup |
 | `VECTOR_MEMORY_CHUNK_TOKENS` | 350 | tamanho do chunk |
 | `VECTOR_MEMORY_OVERLAP_TOKENS` | 50 | sobreposição entre chunks |
 | `VECTOR_MEMORY_APPROXIMATE_SEARCH` | 0 | busca quantizada (off até medir recall) |
@@ -428,7 +432,7 @@ print(c.execute('SELECT DISTINCT chunking_version FROM memory_documents').fetcha
 
 | Métrica | Valor |
 |---|---|
-| Busca a frio (carrega modelo) | 7,8 s |
+| Busca a frio (carrega modelo) | ~93 s neste host; em background no MCP |
 | Busca quente, corpus pequeno | 22–28 ms |
 | `stats` | 2 ms |
 | Index sem mudanças | 3–7 ms |
@@ -450,7 +454,7 @@ Escala da busca exata (mediana, 5 execuções):
 | 20.000 | 12,6 ms | 24,2 ms |
 | 50.000 | 31,0 ms | 60,8 ms |
 
-Até 20 mil chunks, busca abaixo de 25 ms. Acima de 50 mil, avalie `build_quantization.py --qbits 4` e compare recall antes de ligar `VECTOR_MEMORY_APPROXIMATE_SEARCH=1`.
+Busca quente fica na casa de dezenas de ms neste corpus. O gargalo é o warmup do PyTorch. Acima de 50 mil chunks, avalie `build_quantization.py --qbits 4` e compare recall antes de ligar `VECTOR_MEMORY_APPROXIMATE_SEARCH=1`.
 
 Qualidade: pergunta relevante pontua 0,73–0,83; pergunta fora do corpus fica perto de 0,57.
 
@@ -466,8 +470,8 @@ Qualidade: pergunta relevante pontua 0,73–0,83; pergunta fora do corpus fica p
 | FTS reconstrói a cada busca | kit sem a correção 2 | aplicar e `ks repair` |
 | Busca retorna `[]` | `knowledge/` vazio ou não indexado | `ks index`; `ks stats` |
 | Resultado irrelevante | corpus pequeno, termo não documentado | escrever doc; `score` < 0,65 é sinal fraco |
-| Primeira busca ~8 s | carrega o modelo | normal, uma vez por processo; pelo MCP fica quente |
-| `ks search` sempre ~8 s | cada execução da CLI é um processo novo | use o agente/MCP para busca quente |
+| Primeira busca ~90 s | carrega o modelo | normal no CLI; o MCP aquece em background e usa FTS5 enquanto isso |
+| `ks search` sempre ~90 s | cada execução da CLI é um processo novo e `--mode semantic` espera o modelo | use `mode=auto`/MCP para busca quente |
 | `Warning: You are sending unauthenticated requests to the HF Hub` | sem `HF_TOKEN` | cosmético |
 | `caveman doctor` não existe | CLI não instalado | `npm i -g @caveman-ai/cli` |
 | venv com 5,8 GB | torch CUDA | recriar venv na ordem do passo 2.4 |

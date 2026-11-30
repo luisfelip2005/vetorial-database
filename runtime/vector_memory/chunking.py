@@ -8,6 +8,15 @@ from .settings import load_settings
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 
+CHUNKING_VERSION = "structural-v6-lines"
+
+
+def chunking_version(settings) -> str:
+    return (
+        f"{CHUNKING_VERSION}-tokens-{settings.chunk_tokens}"
+        f"-overlap-{settings.overlap_tokens}"
+    )
+
 
 def _token_ids(text: str) -> list[int]:
     return get_model().tokenizer.encode(text, add_special_tokens=False, verbose=False)
@@ -57,35 +66,49 @@ def _headings(text: str) -> list[tuple[int, str]]:
     return found
 
 
-def _sections(text: str) -> list[tuple[str, str]]:
-    """Divide em (heading, corpo), mantendo o heading dentro do corpo do chunk."""
+def _line_at(text: str, offset: int) -> int:
+    """Linha 1-based de um deslocamento de caractere."""
+    return text.count("\n", 0, max(0, offset)) + 1
+
+
+def _sections(text: str) -> list[tuple[str, str, int, int]]:
+    """Divide em (heading, corpo, linha inicial, linha final), mantendo o heading."""
     matches = _headings(text)
     if not matches:
-        return [("", text.strip())]
-    sections: list[tuple[str, str]] = []
+        return [("", text.strip(), 1, _line_at(text, max(0, len(text) - 1)))]
+
+    sections: list[tuple[str, str, int, int]] = []
     if matches[0][0] > 0:
         lead = text[: matches[0][0]].strip()
         if lead:
-            sections.append(("", lead))
+            sections.append(("", lead, 1, _line_at(text, max(0, matches[0][0] - 1))))
     for index, (start, heading) in enumerate(matches):
         end = matches[index + 1][0] if index + 1 < len(matches) else len(text)
         body = text[start:end].strip()
         if body:
-            sections.append((heading[:120], body))
+            sections.append(
+                (
+                    heading[:120],
+                    body,
+                    _line_at(text, start),
+                    _line_at(text, max(start, end - 1)),
+                )
+            )
     return sections
 
 
-def split_into_chunks(text: str) -> list[tuple[str, int, str]]:
+def split_into_chunks(text: str) -> list[tuple[str, int, str, int, int]]:
     """Divide por seção e agrupa seções curtas até o limite de tokens.
 
-    Retorna (texto, tokens, heading). Seções maiores que o limite caem na janela
-    com sobreposição. Cortar por estrutura evita chunk começando no meio de tabela.
+    Retorna (texto, tokens, heading, start_line, end_line). Seções maiores que o
+    limite caem na janela com sobreposição; a janela herda o intervalo da seção.
+    Cortar por estrutura evita chunk começando no meio de tabela.
     """
     settings = load_settings()
     limit = settings.chunk_tokens
     overlap = settings.overlap_tokens
-    chunks: list[tuple[str, int, str]] = []
-    buffer: list[tuple[str, str]] = []
+    chunks: list[tuple[str, int, str, int, int]] = []
+    buffer: list[tuple[str, str, int, int]] = []
     buffer_tokens = 0
 
     def flush() -> None:
@@ -93,23 +116,23 @@ def split_into_chunks(text: str) -> list[tuple[str, int, str]]:
         if not buffer:
             return
         heading = buffer[0][0]
-        body = "\n\n".join(part for _, part in buffer)
-        chunks.append((body, buffer_tokens, heading))
+        body = "\n\n".join(part for _, part, _, _ in buffer)
+        chunks.append((body, buffer_tokens, heading, buffer[0][2], buffer[-1][3]))
         buffer = []
         buffer_tokens = 0
 
-    for heading, body in _sections(text):
+    for heading, body, start_line, end_line in _sections(text):
         tokens = len(_token_ids(body))
         if tokens == 0:
             continue
         if tokens > limit:
             flush()
             for piece, count in _window(body, limit, overlap):
-                chunks.append((piece, count, heading))
+                chunks.append((piece, count, heading, start_line, end_line))
             continue
         if buffer_tokens + tokens > limit:
             flush()
-        buffer.append((heading, body))
+        buffer.append((heading, body, start_line, end_line))
         buffer_tokens += tokens
 
     flush()

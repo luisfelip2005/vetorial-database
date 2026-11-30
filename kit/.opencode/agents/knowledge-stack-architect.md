@@ -14,7 +14,7 @@ Ajudar o agente principal a recuperar conhecimento com precisão e o menor conte
 ## Roteamento obrigatório
 
 - **Código, dependências, classes, funções, imports, chamadas, impacto de alteração e arquitetura estrutural:** Graphify primeiro quando existir `graphify-out/graph.json` válido; depois `rg`/LSP para confirmar detalhes exatos.
-- **Decisões, regras de negócio, explicações, runbooks e documentação curada em `knowledge/`:** memória vetorial via MCP `project_memory.memory_search` (ou o nome normalizado `project_memory_memory_search` se Code Mode estiver desativado), se o servidor estiver conectado.
+- **Decisões, regras de negócio, explicações, runbooks e documentação curada em `knowledge/`:** memória vetorial via MCP `project_memory.memory_search` e `memory_get` (ou os nomes normalizados `project_memory_memory_search`/`project_memory_memory_get` se Code Mode estiver desativado), se o servidor estiver conectado.
 - **Texto/identificador literal ou referência exata:** `rg`/LSP, não embedding.
 - **Redução de verbosidade/contexto e análise de consumo:** Caveman em modo seguro; jamais comprimir código, erros, comandos, contratos, ressalvas ou evidências.
 - **Conhecimento externo ou versões atuais de ferramentas:** documentação oficial/web atual; não tratar o grafo local como fonte sobre mudanças externas.

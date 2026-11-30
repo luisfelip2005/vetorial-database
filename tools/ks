@@ -18,9 +18,12 @@ usage() {
   cat <<'EOF'
 ks — memória vetorial local
 
-  ks index [caminho] [--prune]     indexa knowledge/ (incremental por hash)
-  ks search "pergunta" [--top-k N] busca semântica + lexical (N entre 1 e 8)
-  ks stats                         contagens, modelo, versão e modo de busca
+  ks index [caminho] [--prune] [--dry-run]  indexa knowledge/ (incremental por hash)
+  ks search "pergunta" [opções]    busca híbrida; use --mode semantic para esperar o modelo
+  ks get DOC [--chunk N]           expande chunks de um documento indexado
+  ks warmup                        carrega o modelo no processo atual
+  ks health                        integridade, modelo, chunking e tokens do corpus
+  ks stats                         contagens, modelo, versão, tokens e warmup
   ks verify                        checagens de integridade do ambiente
   ks backup                        backup íntegro (Online Backup API)
   ks repair [--force]              verifica e reconstrói o FTS5
@@ -39,6 +42,9 @@ if [[ $# -gt 0 ]]; then shift; fi
 case "$cmd" in
   index)  cd "$ROOT"; exec "$PY" -m vector_memory.cli index "$@" ;;
   search) cd "$ROOT"; exec "$PY" -m vector_memory.cli search "$@" ;;
+  get)    cd "$ROOT"; exec "$PY" -m vector_memory.cli get "$@" ;;
+  warmup) cd "$ROOT"; exec "$PY" -m vector_memory.cli warmup ;;
+  health) cd "$ROOT"; exec "$PY" -m vector_memory.cli health ;;
   stats)  cd "$ROOT"; exec "$PY" -m vector_memory.cli stats ;;
   verify) cd "$ROOT"; exec "$PY" "$RUNTIME/scripts/verify_environment.py" ;;
   backup) cd "$ROOT"; exec "$PY" "$RUNTIME/scripts/backup_db.py" "$@" ;;

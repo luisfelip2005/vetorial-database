@@ -24,27 +24,36 @@ Alternativa guiada: rode `/documentar` ao fim de uma sessão. O comando identifi
 
 ```bash
 ks search "como faço backup do banco?" --top-k 3
+ks search "backup" --mode semantic --per-source 3 --source-prefix runbooks/
+ks get runbooks/knowledge-stack.md --chunk 2 --neighbors 1
 ```
 
 - `--top-k` vai de 1 a 8; o padrão é 2 (`VECTOR_MEMORY_DEFAULT_TOP_K`).
-- Resultados abaixo de `VECTOR_MEMORY_MIN_SCORE` (padrão 0,62) são descartados; `0` desliga o corte.
-- Cada trecho volta truncado em 1200 caracteres e o total respeita `VECTOR_MEMORY_MAX_RESULT_TOKENS` (padrão 1200 tokens). Cada item informa `tokens`.
-- No máximo 2 trechos por documento; o resto é descartado por deduplicação.
-- Cada busca registra uma linha em `.local/retrieval-log.jsonl`. Consulte com `ks log --last 10` ou `ks log --stats`. Desligue com `VECTOR_MEMORY_LOG=0`.
-- Pela CLI, cada execução carrega o modelo (~8 s). Pelo MCP é quente (~28 ms).
-- Resultado vazio significa: nada indexado, ou nada relevante. Confirme com `ks stats`.
+- `--mode auto` (padrão) usa semântica quando o modelo está quente; enquanto ele carrega, responde com FTS5 e marca `degraded`. `--mode semantic` espera o modelo; `--mode lexical` nunca usa embeddings.
+- `--per-source` controla trechos por documento. Sem a flag, o padrão é 2 e sobe para 3 quando há 1–2 fontes.
+- `--source-prefix` restringe a uma pasta (`architecture/`, `runbooks/`).
+- `--max-tokens`, `--max-chars` e `--min-score` sobrescrevem o orçamento e o corte.
+- Resultados abaixo de `VECTOR_MEMORY_MIN_SCORE` (padrão 0,62) são descartados; `0` desliga o corte. No modo lexical puro o corte híbrido não é aplicado.
+- Cada trecho volta com `start_line`/`end_line`, `chunk_index`, `tokens` e `score`.
+- `ks get` expande chunks vizinhos sem ler o arquivo cru.
+- Cada busca registra `returned_tokens`, `corpus_tokens`, `saved_tokens`, fases (`embed_ms`, `vector_ms`, `lexical_ms`) e `degraded`. Consulte com `ks log --last 10`, `--stats` ou `--report`.
+- O MCP aquece o modelo em background. A primeira busca não deve bloquear: em `auto`, cai para FTS5. `ks warmup` e `memory_warmup` carregam sob demanda.
+- Resultado vazio significa: nada indexado, ou nada relevante. Confirme com `ks health` e `ks stats`.
 - Score acima de ~0,70 indica aderência real; perto de 0,57 é ruído do corpus.
 
 ## Manutenção, FTS e reconstrução
 
 ```bash
 ks verify            # integridade SQLite + FTS5, modelo e marcadores
+ks health            # diagnóstico JSON: modelo, chunking, tokens e stale docs
+ks warmup            # carrega o modelo no processo atual
 ks repair            # reconstrói o FTS5 se estiver inconsistente
 ks repair --force    # reconstrói sempre
 ks optimize          # compacta o FTS5 e atualiza estatísticas
 ks optimize --vacuum # idem + recupera espaço livre no arquivo
 ks backup            # backup íntegro via Online Backup API
 ks index --prune     # remove do índice documentos que não existem mais
+ks index --dry-run   # mostra o que mudaria sem carregar embeddings
 ```
 
 - `--prune` só é aceito ao sincronizar `knowledge/` inteira, recursivamente. Nunca use automático.
@@ -65,10 +74,12 @@ Necessário quando muda `VECTOR_MEMORY_MODEL`, `VECTOR_MEMORY_DIMENSION`, `VECTO
 
 ## Quando a busca fica lenta
 
-1. `ks stats` mostra o número de chunks.
-2. Até 20 mil chunks, busca quente abaixo de 25 ms é esperado.
-3. Acima de 50 mil chunks, avalie `scripts/build_quantization.py --qbits 4` e compare recall e latência com a busca exata antes de ligar `VECTOR_MEMORY_APPROXIMATE_SEARCH=1`.
-4. Dois servidores MCP com o mesmo banco competindo por RAM também degradam a latência; mantenha um só.
+1. `ks stats` mostra chunks, tokens e `model_ready`.
+2. `ks health` mostra fases e problemas de integridade/modelo/chunking.
+3. Busca quente abaixo de 100 ms é esperada neste corpus. O gargalo real é o primeiro carregamento (~90 s neste host), que o MCP faz em background.
+4. Se `degraded=true` aparecer em muitas buscas, o modelo não está aquecendo; confira `ks warmup` e os logs do MCP.
+5. Acima de 50 mil chunks, avalie `scripts/build_quantization.py --qbits 4` e compare recall e latência com a busca exata antes de ligar `VECTOR_MEMORY_APPROXIMATE_SEARCH=1`.
+6. Dois servidores MCP com o mesmo banco competindo por RAM também degradam a latência; mantenha um só.
 
 ## Diagnóstico rápido
 
@@ -77,7 +88,8 @@ Necessário quando muda `VECTOR_MEMORY_MODEL`, `VECTOR_MEMORY_DIMENSION`, `VECTO
 | `ks search` retorna `[]` | `ks stats`; `find ~/knowledge/knowledge -type f` |
 | `stats` falha | `ks verify`; se o FTS5 estiver inconsistente, `ks repair` |
 | `NameError: name 'Path' is not defined` | runtime sem o patch do kit; reinstale o payload e reinicie a sessão |
-| Primeira busca lenta (~8 s) | normal: carrega o modelo no processo |
+| Primeira busca lenta (~90 s) | normal no CLI: carrega o modelo; no MCP roda em background |
+| `degraded=true` | modelo ainda aquecendo; `ks warmup` ou aguarde o MCP |
 | MCP não responde | `grep "mcp connected" ~/.local/share/opencode/log/opencode.log \| tail -2` |
 | Erro de dimensão | modelo e `VECTOR_MEMORY_DIMENSION` divergentes; reindexar do zero |
 | Backup ausente | `ks backup` cria `~/knowledge/.local/backups/` |
