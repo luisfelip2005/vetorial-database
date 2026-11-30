@@ -1,11 +1,11 @@
 [Unit]
 Description=Backup integro + compactacao do banco da memoria vetorial
-Documentation=file:///home/luis/.local/share/knowledge-stack/SETUP-DESKTOP.md
+Documentation=file://%h/.local/share/knowledge-stack/SETUP-DESKTOP.md
 
 [Service]
 Type=oneshot
-WorkingDirectory=/home/luis/knowledge
-ExecStart=/home/luis/knowledge/bin/ks backup --keep 14
-ExecStart=/home/luis/knowledge/bin/ks optimize
+WorkingDirectory=%h/knowledge
+ExecStart=%h/knowledge/bin/ks backup --keep 14
+ExecStart=%h/knowledge/bin/ks optimize
 Nice=10
 IOSchedulingClass=idle

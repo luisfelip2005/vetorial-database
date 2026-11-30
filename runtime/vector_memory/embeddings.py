@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import os
 import threading
 import time
 from typing import TYPE_CHECKING
@@ -10,6 +12,44 @@ if TYPE_CHECKING:
     from sentence_transformers import SentenceTransformer
 
 from .settings import load_settings
+
+# stderr curto importa: o host MCP devolve esse canal dentro da mensagem de erro e um
+# pipe cheio pode bloquear o processo durante o warmup. Nada aqui muda o resultado.
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
+
+_QUIET_LOGGERS = (
+    "httpx",
+    "httpx2",
+    "httpcore",
+    "huggingface_hub",
+    "sentence_transformers",
+    "transformers",
+    "urllib3",
+    "filelock",
+)
+
+
+class _MinLevelFilter(logging.Filter):
+    """Bloqueia INFO/DEBUG mesmo quando a biblioteca reajusta o nível depois."""
+
+    def __init__(self, level: int = logging.WARNING) -> None:
+        super().__init__()
+        self.level = level
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return record.levelno >= self.level
+
+
+def _quiet_third_party_logs() -> None:
+    """Rebaixa o log de terceiros para WARNING antes de carregar o modelo."""
+    for name in _QUIET_LOGGERS:
+        logger = logging.getLogger(name)
+        logger.setLevel(logging.WARNING)
+        if not any(isinstance(item, _MinLevelFilter) for item in logger.filters):
+            logger.addFilter(_MinLevelFilter())
+
 
 _MODEL: "SentenceTransformer | None" = None
 _MODEL_LOCK = threading.Lock()
@@ -44,6 +84,7 @@ def get_model():
         started = time.perf_counter()
         _MODEL_LOAD_ERROR = None
         # Import PyTorch/Sentence-Transformers only when embeddings are actually needed.
+        _quiet_third_party_logs()
         from sentence_transformers import SentenceTransformer
 
         settings = load_settings()

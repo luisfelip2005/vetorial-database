@@ -38,7 +38,7 @@ O bootstrap cria `.venv`, instala dependências sem modificar o Python global e 
 
 ## 3. Configure MCP no OpenCode
 
-Mescle `mcp.servers.project_memory` do `opencode.mcp.example.jsonc` para o `opencode.json` ou `opencode.jsonc` do projeto. Preserve todos os outros blocos e comentários. `command` usa `.venv/bin/python` (Linux/macOS) ou `.venv\Scripts\python.exe` (Windows), `args: ["-m", "vector_memory.mcp_server"]`, `cwd: "."`, `environment.PYTHONPATH: ".opencode/knowledge-stack"`. Mantenha timeout startup 180000, catalog 30000, execution 180000. Não adicione `enabled: true`; deixe habilitado por padrão e use `disabled:true` somente quando quiser desligar.
+Mescle `mcp.servers.project_memory` do `opencode.mcp.example.jsonc` para o `opencode.json` ou `opencode.jsonc` do projeto. Preserve todos os outros blocos e comentários. `command` usa `.venv/bin/python` (Linux/macOS) ou `.venv\Scripts\python.exe` (Windows), `cwd: "."`, `environment.PYTHONPATH: ".opencode/knowledge-stack"`. Mantenha timeout startup 180000, catalog 30000, execution 180000. Não adicione `enabled: true`; deixe habilitado por padrão e use `disabled:true` somente quando quiser desligar.
 
 No Code Mode padrão, ferramentas MCP são agrupadas: `project_memory.memory_search`, `project_memory.memory_get`, `project_memory.memory_index`, `project_memory.memory_health`, `project_memory.memory_warmup`, `project_memory.memory_stats`. Não desligue Code Mode para este kit.
 

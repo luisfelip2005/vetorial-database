@@ -36,7 +36,7 @@
 <!-- END OPENCODE KNOWLEDGE STACK PROJECT -->
 ## Localização desta base
 
-- Base canônica: `~/knowledge` (`/home/luis/knowledge`). É a raiz do projeto: payload, venv, banco e documentos curados.
-- MCP `project_memory` registrado **globalmente** em `~/.config/opencode/opencode.json`, com caminhos absolutos. Funciona em qualquer workspace do OpenCode.
+- Base canônica: `~/knowledge`. É a raiz do projeto: payload, venv, banco e documentos curados.
+- MCP `project_memory` registrado **globalmente** em `~/.config/opencode/opencode.json`, com `cwd` `~/knowledge` e caminhos relativos a ele. Funciona em qualquer workspace do OpenCode.
 - Kit, bundle de replicação e backups: `~/.local/share/knowledge-stack/`.
 - Não mova `~/knowledge` sem atualizar `command`, `cwd` e `PYTHONPATH` do MCP.

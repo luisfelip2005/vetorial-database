@@ -8,10 +8,10 @@
     "servers": {
       "project_memory": {
         "type": "local",
-        "command": ["/home/luis/knowledge/.venv/bin/python", "-m", "vector_memory.mcp_server"],
-        "cwd": "/home/luis/knowledge",
+        "command": ["./.venv/bin/python", "-m", "vector_memory.mcp_server"],
+        "cwd": "~/knowledge",
         "environment": {
-          "PYTHONPATH": "/home/luis/knowledge/.opencode/knowledge-stack"
+          "PYTHONPATH": ".opencode/knowledge-stack"
         },
         "timeout": {
           "startup": 180000,

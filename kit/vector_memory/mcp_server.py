@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import atexit
+import os
 import sys
 import threading
+import time
+from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
@@ -97,32 +101,46 @@ def memory_stats() -> dict:
     return get_memory_stats()
 
 
+def _log(message: str) -> None:
+    """stdout pertence ao protocolo MCP; todo diagnóstico sai no stderr."""
+    print(f"[project-memory] {message}", file=sys.stderr, flush=True)
+
+
+def _install_exit_diagnostics(started: float) -> None:
+    """Registra a saída do processo: o host MCP mostra apenas o stderr truncado no erro."""
+
+    def report() -> None:
+        uptime = time.perf_counter() - started
+        _log(f"encerrando pid={os.getpid()} uptime={uptime:.0f}s")
+
+    atexit.register(report)
+
+
 def _preload_in_background() -> None:
     """Aquece o modelo sem bloquear o handshake stdio do MCP."""
     try:
         result = warmup_model()
         if result.get("ready"):
-            print(
-                f"[project-memory] modelo quente em {result.get('load_ms')} ms",
-                file=sys.stderr,
-                flush=True,
-            )
+            _log(f"modelo quente em {result.get('load_ms')} ms")
         else:
-            print(
-                f"[project-memory] warmup falhou: {result.get('error')}",
-                file=sys.stderr,
-                flush=True,
-            )
+            _log(f"warmup falhou: {result.get('error')}")
     except Exception as exc:  # noqa: BLE001 - não derrubar o servidor MCP
-        print(f"[project-memory] warmup falhou: {exc}", file=sys.stderr, flush=True)
+        _log(f"warmup falhou: {exc}")
 
 
 if __name__ == "__main__":
     # MCP stdio: stdout pertence ao protocolo; logs vão para stderr.
+    started = time.perf_counter()
+    _log(f"iniciando pid={os.getpid()} cwd={Path.cwd()}")
+    _install_exit_diagnostics(started)
     if load_settings().warmup_enabled:
         threading.Thread(
             target=_preload_in_background,
             name="memory-warmup",
             daemon=True,
         ).start()
-    mcp.run(transport="stdio")
+    try:
+        mcp.run(transport="stdio")
+    except BaseException as exc:  # noqa: BLE001 - o motivo precisa chegar ao host MCP
+        _log(f"servidor encerrou com erro: {type(exc).__name__}: {exc}")
+        raise

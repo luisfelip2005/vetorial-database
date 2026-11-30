@@ -11,7 +11,7 @@ O kit original instala o payload na raiz do projeto aberto no OpenCode. A primei
 ## Decisão
 
 1. A raiz do projeto do Knowledge Stack é `~/knowledge`, um repositório Git dedicado.
-2. O MCP `project_memory` é registrado no config global do OpenCode, com caminhos absolutos para `~/knowledge`. A memória fica disponível em qualquer workspace.
+2. O MCP `project_memory` é registrado no config global do OpenCode, com `cwd` ancorado em `~/knowledge` e `command`/`PYTHONPATH` relativos a ele. A memória fica disponível em qualquer workspace.
 3. O kit, o runbook de replicação e os backups vivem em `~/.local/share/knowledge-stack/`, fora da raiz do projeto.
 4. O venv usa `torch` CPU-only, instalado antes do bootstrap.
 5. A busca permanece exata. Quantização fica desligada até existir evidência de que o volume justifica o custo de recall.
@@ -20,7 +20,7 @@ O kit original instala o payload na raiz do projeto aberto no OpenCode. A primei
 
 - Separação de responsabilidades: conhecimento curado não se mistura com arquivos baixados.
 - Uma base única evita fragmentar decisões entre vários bancos por projeto e permite consultar o mesmo conhecimento de qualquer sessão.
-- Caminhos absolutos no MCP eliminam dependência do diretório de trabalho da sessão.
+- O `cwd` fixo em `~/knowledge` ancora `command` e `PYTHONPATH`: o caminho não depende do usuário nem do diretório de trabalho da sessão.
 - `torch` CPU-only reduz o venv de 5,8 GB para 1,5 GB e o pico de RAM de 1325 MB para 958 MB, sem perda de velocidade relevante: a busca quente fica em dezenas de ms; a carga do modelo foi medida em ~93 s neste host e roda em background no MCP.
 - Busca exata é o baseline mensurável; com até 50 mil chunks o custo fica abaixo de 35 ms, então quantização aproximada só adicionaria risco de recall.
 

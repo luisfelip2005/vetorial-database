@@ -129,18 +129,18 @@ Mescle **apenas** esta propriedade em `~/.config/opencode/opencode.json`, preser
     "servers": {
       "project_memory": {
         "type": "local",
-        "command": ["/home/luis/knowledge/.venv/bin/python", "-m", "vector_memory.mcp_server"],
-        "cwd": "/home/luis/knowledge",
-        "environment": { "PYTHONPATH": "/home/luis/knowledge/.opencode/knowledge-stack" },
-        "timeout": { "startup": 90000, "catalog": 30000, "execution": 180000 }
+        "command": ["./.venv/bin/python", "-m", "vector_memory.mcp_server"],
+        "cwd": "~/knowledge",
+        "environment": { "PYTHONPATH": ".opencode/knowledge-stack" },
+        "timeout": { "startup": 180000, "catalog": 30000, "execution": 180000 }
       }
     }
   }
 }
 ```
 
-- Troque `/home/luis` pelo `$HOME` da máquina.
-- Caminhos absolutos: o servidor sobe com `cwd` fixo.
+- `cwd` é a única âncora: `command` e `PYTHONPATH` são relativos a ele.
+- O OpenCode expande `~` no `cwd`; não use `$HOME` em `command`, que não é expandido.
 - Não adicione `enabled: true`; só `disabled: true` desliga.
 - Não registre o mesmo nome em global e projeto.
 
