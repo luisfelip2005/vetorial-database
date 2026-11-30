@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import re
 import uuid
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
@@ -15,6 +17,39 @@ SUPPORTED_SUFFIXES = {".md", ".mdx", ".txt", ".rst"}
 MAX_FILE_BYTES = 2 * 1024 * 1024
 EXCLUDED_DIRS = {".git", ".venv", "venv", "node_modules", "dist", "build", ".local"}
 MAX_IGNORED_REPORTED = 100
+
+# Nomes que nunca entram no índice, mesmo dentro de knowledge/.
+_SENSITIVE_NAMES = (
+    re.compile(r"^\.env(\..*)?$", re.IGNORECASE),
+    re.compile(r".*\.(pem|key|p12|pfx|jks|keystore|kdbx|ovpn)$", re.IGNORECASE),
+    re.compile(r"^id_(rsa|dsa|ecdsa|ed25519)(\.pub)?$", re.IGNORECASE),
+    re.compile(r"^(credentials|secrets?)(\..*)?$", re.IGNORECASE),
+)
+# Padrões de alto sinal. Um falso positivo custa um documento ignorado; um falso
+# negativo custa uma credencial dentro do banco e do contexto do modelo.
+_SECRET_CONTENT = (
+    re.compile(rb"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----"),
+    re.compile(rb"AKIA[0-9A-Z]{16}"),
+    re.compile(rb"github_pat_[A-Za-z0-9_]{20,}"),
+    re.compile(rb"gh[pousr]_[A-Za-z0-9]{20,}"),
+    re.compile(rb"xox[baprs]-[A-Za-z0-9-]{10,}"),
+    re.compile(rb"AIza[0-9A-Za-z_-]{35}"),
+    re.compile(rb"sk-ant-[A-Za-z0-9_-]{20,}"),
+    re.compile(rb"sk-[A-Za-z0-9]{32,}"),
+)
+
+
+def _secret_scan_enabled() -> bool:
+    return os.getenv("VECTOR_MEMORY_SECRET_SCAN", "1").strip().lower() not in {"0", "false", "no"}
+
+
+def _is_sensitive_name(path: Path) -> bool:
+    name = path.name
+    return any(pattern.match(name) or pattern.fullmatch(name) for pattern in _SENSITIVE_NAMES)
+
+
+def _looks_sensitive(raw: bytes) -> bool:
+    return any(pattern.search(raw) for pattern in _SECRET_CONTENT)
 
 
 def _safe_knowledge_path(raw_path: str | Path) -> Path:
@@ -173,6 +208,9 @@ def index_path(
                 if resolved != root and root not in resolved.parents:
                     ignore(path, "fora de knowledge/")
                     continue
+                if _is_sensitive_name(path):
+                    ignore(path, "nome de arquivo sensível")
+                    continue
                 if path.suffix.lower() not in SUPPORTED_SUFFIXES:
                     ignore(path, f"extensão não suportada: {path.suffix or '(sem extensão)'}")
                     continue
@@ -181,6 +219,9 @@ def index_path(
                     continue
 
                 raw = path.read_bytes()
+                if _secret_scan_enabled() and _looks_sensitive(raw):
+                    ignore(path, "possível segredo no conteúdo")
+                    continue
                 if b"\x00" in raw:
                     ignore(path, "binário")
                     continue

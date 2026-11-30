@@ -88,3 +88,63 @@ class AntigravityRulesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def load_tool(name: str):
+    path = ROOT.parent / "tools" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+guard = load_tool("graphify_company")
+caveman = load_script("install_antigravity_caveman")
+
+
+class GraphifyGuardTests(unittest.TestCase):
+    def test_extraction_is_forced_to_code_only(self) -> None:
+        self.assertEqual(guard.guard(["."]), [".", "--code-only", "--no-viz"])
+
+    def test_query_is_untouched(self) -> None:
+        self.assertEqual(guard.guard(["query", "autenticação"]), ["query", "autenticação"])
+
+    def test_network_and_install_subcommands_are_blocked(self) -> None:
+        for argv in (["add", "https://x"], ["clone", "https://github.com/x/y"], ["install"], ["provider", "list"], ["export", "neo4j"]):
+            with self.assertRaises(SystemExit):
+                guard.guard(argv)
+
+    def test_dangerous_flags_are_blocked(self) -> None:
+        for flag in ("--postgres", "--google-workspace", "--neo4j-push", "--watch", "--no-gitignore", "--backend", "--mode"):
+            with self.assertRaises(SystemExit):
+                guard.guard([".", flag])
+
+
+class CavemanVendorTests(unittest.TestCase):
+    def test_vendored_skills_match_checksums(self) -> None:
+        expected = caveman.load_checksums()
+        sources = caveman.verify_sources(expected)
+        self.assertEqual(sorted(sources), ["caveman", "megacave", "ultracave"])
+
+    def test_global_destination(self) -> None:
+        root = caveman.destination_root("global", Path("/tmp/project"))
+        self.assertEqual(root.name, "skills")
+        self.assertIn(".gemini", str(root))
+
+
+class AntigravityTemplateTests(unittest.TestCase):
+    def test_required_templates_exist(self) -> None:
+        templates = ROOT / "templates" / "antigravity"
+        for relative in (
+            "AGENTS.block.md",
+            "rules/graphify.md",
+            "workflows/graphify.md",
+            "skills/vector-memory/SKILL.md",
+            "skills/graphify/SKILL.md",
+        ):
+            self.assertTrue((templates / relative).is_file(), relative)
+
+    def test_rule_has_always_on_trigger(self) -> None:
+        text = (ROOT / "templates" / "antigravity" / "rules" / "graphify.md").read_text(encoding="utf-8")
+        self.assertIn("trigger: always_on", text)

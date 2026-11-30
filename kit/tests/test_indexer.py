@@ -35,3 +35,22 @@ class EmbeddingReuseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SecretScanTests(unittest.TestCase):
+    def test_sensitive_names(self) -> None:
+        from vector_memory.indexer import _is_sensitive_name
+
+        for name in (".env", ".env.local", "prod.pem", "server.key", "id_rsa", "credentials.json", "secrets.yaml"):
+            self.assertTrue(_is_sensitive_name(Path(name)), name)
+        for name in ("README.md", "runbook.txt", "architecture.md", "key-rotation.md"):
+            self.assertFalse(_is_sensitive_name(Path(name)), name)
+
+    def test_sensitive_content(self) -> None:
+        from vector_memory.indexer import _looks_sensitive
+
+        self.assertTrue(_looks_sensitive(b"-----BEGIN RSA PRIVATE KEY-----\n"))
+        self.assertTrue(_looks_sensitive(b"key=AKIA" + b"A" * 16))
+        self.assertTrue(_looks_sensitive(b"token=ghp_" + b"a" * 24))
+        self.assertTrue(_looks_sensitive(b"api=sk-ant-" + b"a" * 24))
+        self.assertFalse(_looks_sensitive(b"# Documento\nComo rotacionar chaves com seguranca.\n"))

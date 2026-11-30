@@ -120,7 +120,7 @@ Não há systemd no Windows. O mesmo runtime roda com Python do venv e MCP stdio
 - Operação: `bin\ks.cmd index|search|health|verify|backup`.
 - Automação opcional: Task Scheduler (`schtasks`), tarefas do usuário, sem administrador.
 - Runbook e prompt: `prompts/SETUP-WINDOWS-ANTIGRAVITY.md` e `prompts/ANTIGRAVITY-WINDOWS-PROMPT.md`.
-- Extras opcionais, com aprovação: Graphify `0.9.123` com `--code-only` (sem LLM), via `bin\graphify-company.cmd`, e Caveman somente skills de estilo (sem plugin/roteamento).
+- Extras opcionais, com aprovação: Graphify `0.9.123` com `--code-only` (sem LLM), via `bin\graphify-company.cmd`, e Caveman apenas com três skills vendorizadas (sem npx/plugin/roteamento).
 
 ## Grafo do projeto (Graphify)
 

@@ -29,6 +29,17 @@ Data: 2026-11-30. Escopo: instalação local em `~/knowledge`, OpenCode 2.4.3, G
 | Instaladores Antigravity | merge, backup, idempotência e conflito preservados | `kit/tests/test_antigravity_setup.py` (7 testes) |
 | `ks.py` portátil | `path` e `health` corretos | execução em Linux apontando para `~/knowledge` |
 
+## Segurança corporativa
+
+| Verificação | Resultado | Evidência |
+|---|---|---|
+| Wrapper Graphify bloqueia subcomandos de rede/instalação | OK | `tools/graphify_company.py` + `kit/tests/test_antigravity_setup.py` |
+| Extração forçada para `--code-only --no-viz` | OK | guard injeta as flags e `GRAPHIFY_BACKEND=none` |
+| Backend semântico não auto-selecionado | OK | `GRAPHIFY_BACKEND=none` no wrapper; teste com `AWS_DEFAULT_REGION` reproduziu o risco antes do wrapper |
+| Skills Caveman vendorizadas e verificadas | OK | 3 SKILL.md em `kit/templates/caveman`, SHA-256 conferido pelo instalador |
+| Sem `npx` no setup Windows | OK | `install_antigravity_caveman.py` copia do kit |
+| Índice bloqueia nome/conteúdo de segredo | OK | `.env` e chave AKIA ignorados com motivo no dry-run |
+
 ## Windows e Antigravity
 
 Não executado neste host Linux. O que foi validado:

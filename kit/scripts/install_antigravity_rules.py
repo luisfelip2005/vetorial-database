@@ -56,13 +56,12 @@ def merge_agents(target: Path, body: str, dry_run: bool) -> list[str]:
     return messages
 
 
-def copy_skill(target_root: Path, dry_run: bool, replace: bool) -> list[str]:
+def copy_tree(source_root: Path, target_root: Path, dry_run: bool, replace: bool) -> list[str]:
     messages: list[str] = []
-    source = TEMPLATES / "skills" / "vector-memory"
-    for src in sorted(source.rglob("*")):
+    for src in sorted(source_root.rglob("*")):
         if not src.is_file():
             continue
-        dest = target_root / src.relative_to(TEMPLATES / "skills")
+        dest = target_root / src.relative_to(source_root)
         if dest.exists():
             if dest.read_bytes() == src.read_bytes():
                 messages.append(f"OK: {dest} já atualizado")
@@ -108,7 +107,32 @@ def main() -> int:
     body = BLOCK.read_text(encoding="utf-8")
     messages: list[str] = []
     messages += merge_agents(project_root / "AGENTS.md", body, args.dry_run)
-    messages += copy_skill(project_root / ".agents" / "skills", args.dry_run, args.replace)
+    messages += copy_tree(
+        TEMPLATES / "skills",
+        project_root / ".agents" / "skills",
+        args.dry_run,
+        args.replace,
+    )
+    # Arquivos owned (graphify): substituem a versão upstream com backup, sempre.
+    for src in (
+        TEMPLATES / "skills" / "graphify" / "SKILL.md",
+        TEMPLATES / "rules" / "graphify.md",
+        TEMPLATES / "workflows" / "graphify.md",
+    ):
+        relative = src.relative_to(TEMPLATES)
+        dest = project_root / ".agents" / relative
+        if dest.exists() and dest.read_bytes() == src.read_bytes():
+            messages.append(f"OK: {dest} já atualizado")
+            continue
+        if args.dry_run:
+            messages.append(f"DRY-RUN: substituiria {dest} com backup")
+            continue
+        saved = backup(dest) if dest.exists() else None
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dest)
+        messages.append(
+            f"Atualizado: {dest}" + (f" (backup={saved})" if saved else " (arquivo novo)")
+        )
     for message in messages:
         print(message)
     return 0

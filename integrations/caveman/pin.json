@@ -19,5 +19,25 @@
   ],
   "default_mode": "caveman",
   "routing": "disabled-by-design",
-  "note": "caveman doctor lista proxy/engine/mcp/cavemem como ausentes quando o roteamento está desligado. O estilo funciona sem eles."
+  "note": "caveman doctor lista proxy/engine/mcp/cavemem como ausentes quando o roteamento está desligado. O estilo funciona sem eles.",
+  "windows_antigravity": {
+    "skills_vendored": [
+      "caveman",
+      "ultracave",
+      "megacave"
+    ],
+    "skills_source": "skills/<name>/SKILL.md at v5.0.0",
+    "checksums": "kit/templates/caveman/skills.sha256",
+    "not_installed": [
+      "plugin",
+      "hooks",
+      "routing",
+      "proxy",
+      "caveman-mcp",
+      "cavemem",
+      "compress",
+      "stats",
+      "cloud skills"
+    ]
+  }
 }

@@ -144,8 +144,11 @@ Isso cria ou mescla:
 
 - `$ProjectRoot\AGENTS.md` com bloco `<!-- BEGIN KNOWLEDGE STACK ANTIGRAVITY -->`.
 - `$ProjectRoot\.agents\skills\vector-memory\SKILL.md`.
+- `$ProjectRoot\.agents\skills\graphify\SKILL.md` (versão corporativa, sem pipeline semântico).
+- `$ProjectRoot\.agents\rules\graphify.md` (regra always_on para AST local).
+- `$ProjectRoot\.agents\workflows\graphify.md` (workflow corporativo; substitui o upstream com backup).
 
-Gate: os dois caminhos existem. Se `AGENTS.md` já existia, o script imprimiu o caminho do backup.
+Gate: os cinco caminhos existem. Se `AGENTS.md` já existia, o script imprimiu o caminho do backup.
 
 Abra `%USERPROFILE%\knowledge` como workspace no Antigravity para que `AGENTS.md` e `.agents/skills` sejam descobertos.
 
@@ -251,32 +254,40 @@ Grafo estrutural por AST. Não usa LLM quando `--code-only` está presente. O wr
 uv --version
 uv tool install "graphifyy==0.9.123"
 graphify --version
-$GraphifyWrapper = Join-Path (Split-Path $KitRoot -Parent) 'tools\graphify-company.cmd'
-if (-not (Test-Path $GraphifyWrapper)) { $GraphifyWrapper = Join-Path (Split-Path $KitRoot -Parent) 'bin\graphify-company.cmd' }
-Copy-Item $GraphifyWrapper (Join-Path $ProjectRoot 'bin\graphify-company.cmd') -Force
+$WrapDir = Split-Path $KitRoot -Parent
+$Wrapper = Join-Path $WrapDir 'tools\graphify-company.cmd'
+$Guard = Join-Path $WrapDir 'tools\graphify_company.py'
+if (-not (Test-Path $Wrapper)) { $Wrapper = Join-Path $WrapDir 'bin\graphify-company.cmd' }
+if (-not (Test-Path $Guard)) { $Guard = Join-Path $WrapDir 'bin\graphify_company.py' }
+Copy-Item $Wrapper (Join-Path $ProjectRoot 'bin\graphify-company.cmd') -Force
+Copy-Item $Guard (Join-Path $ProjectRoot 'bin\graphify_company.py') -Force
 ```
 
 Se `uv` não existir, pare e peça instalação aprovada. Não use `pip install --user`.
+
+Não execute `graphify install`. A skill e a regra seguras vêm do Passo 6. O wrapper bloqueia `install`, então o pipeline completo do upstream nunca é instalado.
 
 No projeto:
 
 ```powershell
 Push-Location $ProjectRoot
-graphify install --project --platform antigravity-windows
 if (-not (Test-Path '.graphifyignore')) { Copy-Item (Join-Path $KitRoot 'templates\GRAPHIFYIGNORE.block') '.graphifyignore' }
 & (Join-Path $ProjectRoot 'bin\graphify-company.cmd') . --no-viz --code-only
+& (Join-Path $ProjectRoot 'bin\graphify-company.cmd') install
 Pop-Location
 ```
 
 Gate:
 - `graphify-out\graph.json` existe.
 - `& (Join-Path $ProjectRoot 'bin\graphify-company.cmd') query "onde fica a configuração?"` responde.
-- `graphify install` escreveu somente dentro de `$ProjectRoot` (`.agents\skills\graphify`, `.agents\rules`, `.agents\workflows`).
+- O comando `install` termina com código `2` e mensagem de bloqueio.
 - `graphify-out\` está no `.gitignore` e no `.graphifyignore`.
 
 Nunca rode `graphify .` sem `--code-only` em repositório da empresa. Sem a flag, o CLI conta `README.md` e qualquer `.md`, `.pdf`, paper ou imagem como arquivo semântico e escolhe automaticamente um backend pelas chaves de ambiente: Gemini, Kimi, Claude, OpenAI, DeepSeek, Azure, Bedrock e Ollama. Bedrock também é selecionado por `AWS_REGION`, `AWS_DEFAULT_REGION` ou `AWS_PROFILE`, mesmo sem chave explícita. Com `GRAPHIFY_BACKEND=none`, a extração semântica é pulada com aviso e o grafo sai só com código; os documentos não entram.
 
 Atenção: uma falha de extração semântica pode terminar com código de saída `0` e grafo parcial. Leia a saída; não confie só no exit code.
+
+Atenção: o wrapper só protege a invocação que passa por ele. Não crie alias de `graphify` puro e não use o binário direto. Se a política exigir bloqueio técnico, aplique AppLocker/Política de Software Restriction ao `graphify.exe` e libere apenas `graphify-company.cmd`.
 
 Também evite:
 - `graphify add <url>` com URL interna ou autenticada.
@@ -285,26 +296,72 @@ Também evite:
 
 ### 11.2 Caveman (somente skills de estilo)
 
-O Caveman não tem plugin para o Antigravity App/IDE. O instalador `antigravity-2` copia apenas skills para `%USERPROFILE%\.gemini\config\skills`. Não existe troca automática de modo, statusline nem reescrita de prompt. Ativação é manual, por skill, a cada sessão.
-
-Requisitos: Node.js 22.13 ou superior. Se não existir, pule este passo; não instale Node sem aprovação.
+Caveman não tem plugin para o Antigravity App/IDE. Este setup instala apenas três skills de estilo vendorizadas no kit (`caveman`, `ultracave`, `megacave`), copiadas de `v5.0.0` e verificadas por SHA-256. Não usa Node, não usa `npx`, não baixa código e não instala plugin, hooks, roteamento, `caveman-compress`, `caveman-stats` ou skills de nuvem.
 
 ```powershell
-node --version
-npx -y github:JuliusBrussee/caveman#v5.0.0 -- --only antigravity-2
-Test-Path (Join-Path $env:USERPROFILE '.gemini\config\skills\caveman\SKILL.md')
+& $PythonExe (Join-Path $KitRoot 'scripts\install_antigravity_caveman.py') --project-root $ProjectRoot --dry-run
+& $PythonExe (Join-Path $KitRoot 'scripts\install_antigravity_caveman.py') --project-root $ProjectRoot
+Get-ChildItem (Join-Path $ProjectRoot '.agents\skills') -Name
 ```
 
-Gate: o caminho retorna `True`. Em uma sessão nova, invoque a skill `caveman` pelo nome. Para voltar ao estilo normal, diga `stop caveman`; sem plugin não há flag persistente.
+Gate:
+- Existem `caveman\SKILL.md`, `ultracave\SKILL.md` e `megacave\SKILL.md` em `.agents\skills`.
+- O script não imprimiu erro de checksum.
+- `Get-Command caveman -ErrorAction SilentlyContinue` não retorna binário. Se retornar, apenas avise; não execute `caveman enable`.
+
+Ativação é manual, por skill, a cada sessão. Para voltar ao estilo normal, diga `stop caveman`. Sem plugin não há flag persistente.
 
 Proibido neste componente:
-- `caveman enable`, roteamento de provider, proxy, `caveman-mcp`, `cavemem`.
-- `--with-mcp-shrink`, gateway `gateway.caveman.so` ou skills de nuvem.
-- `caveman-compress` em documento confidencial: a skill envia o arquivo ao provedor de LLM e grava backup em `%LOCALAPPDATA%\caveman-compress`.
+- `caveman enable`, roteamento de provider, proxy, `caveman-mcp`, `cavemem`, `--with-mcp-shrink`.
+- Gateway `gateway.caveman.so` e qualquer skill de nuvem.
+- `caveman-compress` em qualquer arquivo da empresa. A skill envia conteúdo ao provedor de LLM e grava backup local.
 
 Se a política da empresa proibir instruções de estilo adicionais, não instale Caveman. A memória vetorial e o Graphify funcionam sem ele.
 
-## Passo 12 — Relatório de auditoria
+## Passo 12 — Auditoria de segurança
+
+Rode sem imprimir valores de variáveis.
+
+```powershell
+Get-ChildItem Env: | Where-Object Name -match 'API_KEY|AWS_|AZURE_|GEMINI|ANTHROPIC|OPENAI|DEEPSEEK|MOONSHOT' | Select-Object -ExpandProperty Name
+Get-Command caveman -ErrorAction SilentlyContinue
+Get-ChildItem (Join-Path $ProjectRoot '.agents\skills') -Name
+& (Join-Path $ProjectRoot 'bin\graphify-company.cmd') install
+$McpFile = if (Test-Path $McpGlobal) { $McpGlobal } else { $McpWorkspace }
+(Get-Content $McpFile -Raw | ConvertFrom-Json).mcpServers.PSObject.Properties.Name
+```
+
+Gate:
+- A lista de variáveis mostra só nomes. Nenhuma execução precisa dessas chaves; o MCP e o Graphify corporativo não as usam.
+- `caveman` não aparece como binário. Se aparecer, não execute `caveman enable`.
+- `.agents\skills` contém apenas as skills do stack; nenhuma skill de nuvem (`caveman-setup`, `caveman-learn`, `caveman-manage`, `caveman-optimize`, `caveman-evidence-review`, `caveman-discover`).
+- Skills globais herdadas de instalações antigas: liste `%USERPROFILE%\.gemini\config\skills` e `%USERPROFILE%\.agents\skills`. Se existir `graphify` global, skill Caveman de nuvem, `caveman-compress` ou `caveman-stats`, mova para `.disabled` com aprovação. Skill de projeto tem precedência, mas a global ainda pode ser escolhida pelo agente.
+- O comando `graphify-company ... install` termina com código `2` e mensagem de bloqueio.
+- O `mcp_config.json` contém somente `project_memory`; inspecione `enabledTools` e confirme as seis ferramentas `memory_*`.
+
+Teste do bloqueio de segredo na indexação:
+
+```powershell
+$Probe = Join-Path $ProjectRoot 'knowledge\probe-secret.md'
+Set-Content -Path $Probe -Value 'TOKEN=AKIAABCDEFGHIJKLMNOP' -Encoding utf8
+& (Join-Path $ProjectRoot 'bin\ks.cmd') index --dry-run
+Remove-Item $Probe -Force
+```
+
+Gate: `ignored_files` maior ou igual a `1` e a lista `ignored` mostra `possível segredo no conteúdo`.
+
+Se o projeto for repositório Git:
+
+```powershell
+Push-Location $ProjectRoot
+git check-ignore -v graphify-out\graph.json
+git check-ignore -v .local\vector-memory.db
+Pop-Location
+```
+
+Gate: os dois comandos imprimem a regra de ignore. Se falharem, corrija `.gitignore` antes do relatório.
+
+## Passo 13 — Relatório de auditoria
 
 Crie `$ProjectRoot\SETUP-ANTIGRAVITY-RESULT.md` com:
 
@@ -318,7 +375,8 @@ Crie `$ProjectRoot\SETUP-ANTIGRAVITY-RESULT.md` com:
 - caminho do backup do `mcp_config.json`, se houve;
 - Quantidade de ferramentas MCP conectadas.
 - Tarefas agendadas criadas, se houver.
-- Extras instalados, se houver: Graphify (versão, escopo) e Caveman (skills apenas).
+- Extras instalados, se houver: Graphify (versão, wrapper, bloqueio de `install`) e Caveman (três skills vendorizadas, checksums).
+- Resultado da auditoria de segurança: chaves no ambiente (só nomes), ausência de binário `caveman`, skills instaladas, arquivos ignorados, MCP com seis ferramentas.
 - Lista do que não foi instalado: roteamento Caveman, gateway, proxy, MCP remoto, serviço Windows.
 
 Não inclua conteúdo de documentos, tokens, caminhos de rede interna nem credenciais.

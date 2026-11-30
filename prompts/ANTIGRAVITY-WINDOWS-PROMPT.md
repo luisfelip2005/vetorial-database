@@ -25,9 +25,9 @@ No Passo 7, pergunte explicitamente: escopo MCP `global` (todos os workspaces) o
 
 No Passo 11, ofereça os extras opcionais, sem instalar por conta própria:
 
-- Graphify com `--code-only` (grafo local por AST, sem LLM).
-- Caveman somente skills de estilo (sem plugin, sem roteamento, sem gateway).
+- Graphify com `--code-only` (grafo local por AST, sem LLM) e skill/regra/workflow corporativos.
+- Caveman somente com três skills de estilo vendorizadas e verificadas; sem `npx`, sem plugin, sem roteamento, sem gateway.
 
 Pergunte antes de cada um. Se o usuário recusar, registre como não instalado.
 
-Ao final, gere `%USERPROFILE%\knowledge\SETUP-ANTIGRAVITY-RESULT.md` conforme o Passo 12 e mostre um resumo com: Python, versão do kit, escopo MCP, quantidade de ferramentas conectadas, resultado de `ks health`, backups criados, extras instalados e itens não instalados.
+Ao final, gere `%USERPROFILE%\knowledge\SETUP-ANTIGRAVITY-RESULT.md` conforme o Passo 13, rode a auditoria de segurança do Passo 12 e mostre um resumo com: Python, versão do kit, escopo MCP, quantidade de ferramentas conectadas, resultado de `ks health`, backups criados, extras instalados e itens não instalados.

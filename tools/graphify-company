@@ -1,14 +1,9 @@
 #!/usr/bin/env sh
-# graphify-company — Graphify com extração semântica desligada.
-# Uso: graphify-company . --no-viz --code-only
+# graphify-company — Graphify com guarda corporativa.
+# Força --code-only/--no-viz e GRAPHIFY_BACKEND=none.
 set -eu
-
-export GRAPHIFY_BACKEND=none
-export GRAPHIFY_QUERY_LOG_DISABLE=1
-
-if ! command -v graphify >/dev/null 2>&1; then
-  echo "graphify não encontrado no PATH. Instale com: uv tool install graphifyy==0.9.123" >&2
-  exit 2
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if command -v python3 >/dev/null 2>&1; then
+  exec python3 "$HERE/graphify_company.py" "$@"
 fi
-
-exec graphify "$@"
+exec python "$HERE/graphify_company.py" "$@"

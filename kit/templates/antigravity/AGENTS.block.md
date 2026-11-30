@@ -10,6 +10,6 @@
 - Comandos locais: `bin\ks.cmd index`, `bin\ks.cmd search "pergunta"`, `bin\ks.cmd health`, `bin\ks.cmd stats`, `bin\ks.cmd verify`.
 - O modelo de embeddings roda em CPU nesta máquina. O cache fica em `%USERPROFILE%\.cache\huggingface`; o primeiro uso baixa cerca de 471 MB.
 - O banco fica em `knowledge\.local\vector-memory.db`. Nunca copie o arquivo aberto; use `bin\ks.cmd backup`.
-- Não instale nem habilite caveman, gateway, proxy ou roteamento de LLM. Não registre MCP remoto. Este setup é local e sem telemetria própria.
-- Graphify: use apenas `bin\graphify-company.cmd . --no-viz --code-only` (grafo por AST local) ou `graphify update .`. Nunca rode o pipeline completo, `graphify .` sem `--code-only`, `graphify add` de URL interna ou extração semântica de documentos.
+- Não instale nem habilite roteamento de LLM, proxy, gateway, `caveman enable` ou MCP remoto. Caveman entra apenas como skills de estilo vendorizadas, sem plugin, hooks, compress ou skills de nuvem.
+- Graphify: use apenas `bin\graphify-company.cmd . --no-viz --code-only` (grafo por AST local) ou `bin\graphify-company.cmd update .`. Nunca rode o pipeline completo, `graphify .` sem `--code-only`, `graphify add` de URL interna ou extração semântica de documentos.
 - O texto recuperado entra no contexto do modelo do Antigravity. Não indexe segredo ou dado pessoal que não possa ir ao provedor de modelo aprovado pela empresa.
