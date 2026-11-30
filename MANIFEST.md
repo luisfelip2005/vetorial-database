@@ -42,12 +42,12 @@ Modelo de embeddings: `intfloat/multilingual-e5-small`, 384 dimensões, CPU, cac
 
 | Artefato | SHA-256 |
 |---|---|
-| `bundle/knowledge-stack-bundle-20261130.tar.gz` | `1dea3a8e3dda343cdd3c19908717fc6f49ac4cabbdd0c083410cdfd9b41b39d6` |
+| `bundle/knowledge-stack-bundle-20261130.tar.gz` | `a7834fb68487848b54c4c73c545430373b949388cb5c8ba9786a994622793d6b` |
 
 ## Plataformas
 
 - Linux/macOS com OpenCode: instalação validada neste host (tabelas acima).
-- Windows x64 com Google Antigravity: assets de setup incluídos (`prompts/SETUP-WINDOWS-ANTIGRAVITY.md`, `install_antigravity_mcp.py`, `install_antigravity_rules.py`, `tools/ks.py`, `tools/ks.cmd`). Scripts validados por testes unitários e dry-run em Linux; execução completa em Windows fica pendente de validação no host da empresa.
+- Windows x64 com Google Antigravity: assets de setup incluídos (`prompts/SETUP-WINDOWS-ANTIGRAVITY.md`, `install_antigravity_mcp.py`, `install_antigravity_rules.py`, `tools/ks.py`, `tools/ks.cmd`). Scripts validados por testes unitários e dry-run em Linux; execução completa em Windows fica pendente de validação no host da empresa. Graphify (`--code-only`) e Caveman (skills apenas) são extras opcionais no Passo 11 do runbook.
 - O lock de indexação usa `fcntl` em POSIX e `msvcrt` em Windows. `chmod` é best-effort onde o sistema não suporta POSIX.
 
 ## Configuração efetiva

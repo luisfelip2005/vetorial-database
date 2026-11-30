@@ -23,4 +23,11 @@ Antes de começar:
 
 No Passo 7, pergunte explicitamente: escopo MCP `global` (todos os workspaces) ou `workspace` (somente `%USERPROFILE%\knowledge`)? Padrão recomendado: `global`. Se a empresa restringir configuração global, use `workspace`.
 
-Ao final, gere `%USERPROFILE%\knowledge\SETUP-ANTIGRAVITY-RESULT.md` conforme o Passo 11 e mostre um resumo com: Python, versão do kit, escopo MCP, quantidade de ferramentas conectadas, resultado de `ks health`, backups criados e itens não instalados.
+No Passo 11, ofereça os extras opcionais, sem instalar por conta própria:
+
+- Graphify com `--code-only` (grafo local por AST, sem LLM).
+- Caveman somente skills de estilo (sem plugin, sem roteamento, sem gateway).
+
+Pergunte antes de cada um. Se o usuário recusar, registre como não instalado.
+
+Ao final, gere `%USERPROFILE%\knowledge\SETUP-ANTIGRAVITY-RESULT.md` conforme o Passo 12 e mostre um resumo com: Python, versão do kit, escopo MCP, quantidade de ferramentas conectadas, resultado de `ks health`, backups criados, extras instalados e itens não instalados.

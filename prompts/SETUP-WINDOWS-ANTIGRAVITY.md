@@ -14,7 +14,7 @@ Regras obrigatórias para quem executa este runbook:
    - `%USERPROFILE%\.cache\huggingface` (cache do modelo)
    - pasta do kit, somente leitura
 4. Faça backup antes de qualquer arquivo existente. Nunca sobrescreva `AGENTS.md` ou `mcp_config.json` sem o backup que os scripts já criam.
-5. Não instale Caveman, Graphify, gateway, proxy, MCP remoto, serviço do Windows nem driver. Este setup é local: SQLite + modelo E5 em CPU + MCP stdio.
+5. Não instale Caveman, Graphify, gateway, proxy, MCP remoto, serviço do Windows nem driver fora do Passo 11 opcional, que exige aprovação explícita. Este setup base é local: SQLite + modelo E5 em CPU + MCP stdio.
 6. Nunca imprima conteúdo de `.env`, token, credencial, log ou documento de `knowledge/`. Não envie `knowledge/` para serviço externo. O único destino do texto recuperado é o modelo do próprio Antigravity.
 7. Pare e peça decisão humana quando: Python 3.10–3.14 x64 ausente, disco livre abaixo de 4 GB, proxy bloquear PyPI/HuggingFace, `mcp_config.json` inválido, política da empresa proibir MCP ou modelo externo, ou qualquer saída inesperada.
 8. Não use `--force`, `--replace-conflicts` ou `--replace` sem revisar a diferença antes.
@@ -239,7 +239,61 @@ schtasks /Query /TN "KnowledgeStack\Backup"
 
 Se `schtasks` retornar acesso negado, pare. Não tente elevar. Automação é opcional; o setup funciona sem ela.
 
-## Passo 11 — Relatório de auditoria
+## Passo 11 — Extras opcionais (só com aprovação explícita)
+
+Estes dois componentes ficam fora do padrão de segurança porque instalam código de terceiros ou adicionam ferramentas que não são necessárias para a memória. Rode apenas se a empresa aprovar e se o usuário pedir.
+
+### 11.1 Graphify (grafo de código, local)
+
+Grafo estrutural por AST. Não usa LLM quando `--code-only` está presente.
+
+```powershell
+uv --version
+uv tool install "graphifyy==0.9.123"
+graphify --version
+```
+
+Se `uv` não existir, pare e peça instalação aprovada. Não use `pip install --user`.
+
+No projeto:
+
+```powershell
+Push-Location $ProjectRoot
+graphify install --project --platform antigravity-windows
+if (-not (Test-Path '.graphifyignore')) { Copy-Item (Join-Path $KitRoot 'templates\GRAPHIFYIGNORE.block') '.graphifyignore' }
+graphify . --no-viz --code-only
+Pop-Location
+```
+
+Gate:
+- `graphify-out\graph.json` existe.
+- `graphify query "onde fica a configuração?"` responde.
+- `graphify install` escreveu somente dentro de `$ProjectRoot` (`.agents\skills\graphify`, `.agents\rules`, `.agents\workflows`).
+
+Nunca rode `graphify .` sem `--code-only` em repositório da empresa: sem a flag, documentos e imagens são enviados a um provedor de LLM. Nunca rode `graphify add` com URL interna.
+
+### 11.2 Caveman (somente skills de estilo)
+
+O Caveman não tem plugin para o Antigravity App/IDE. O instalador `antigravity-2` copia apenas skills para `%USERPROFILE%\.gemini\config\skills`. Não existe troca automática de modo, statusline nem reescrita de prompt. Ativação é manual, por skill, a cada sessão.
+
+Requisitos: Node.js 22.13 ou superior. Se não existir, pule este passo; não instale Node sem aprovação.
+
+```powershell
+node --version
+npx -y github:JuliusBrussee/caveman#v5.0.0 -- --only antigravity-2
+Test-Path (Join-Path $env:USERPROFILE '.gemini\config\skills\caveman\SKILL.md')
+```
+
+Gate: o caminho retorna `True`. Em uma sessão nova, invoque a skill `caveman` pelo nome. Para voltar ao estilo normal, diga `stop caveman`; sem plugin não há flag persistente.
+
+Proibido neste componente:
+- `caveman enable`, roteamento de provider, proxy, `caveman-mcp`, `cavemem`.
+- `--with-mcp-shrink`, gateway `gateway.caveman.so` ou skills de nuvem.
+- `caveman-compress` em documento confidencial: a skill envia o arquivo ao provedor de LLM e grava backup em `%LOCALAPPDATA%\caveman-compress`.
+
+Se a política da empresa proibir instruções de estilo adicionais, não instale Caveman. A memória vetorial e o Graphify funcionam sem ele.
+
+## Passo 12 — Relatório de auditoria
 
 Crie `$ProjectRoot\SETUP-ANTIGRAVITY-RESULT.md` com:
 
@@ -251,9 +305,10 @@ Crie `$ProjectRoot\SETUP-ANTIGRAVITY-RESULT.md` com:
 - resultado de `ks health` sem dados sensíveis (apenas `ok`, `problems`, contagens);
 - escopo MCP escolhido (`global` ou `workspace`) e caminho do arquivo;
 - caminho do backup do `mcp_config.json`, se houve;
-- quantidade de ferramentas MCP conectadas;
-- tarefas agendadas criadas, se houver;
-- lista do que não foi instalado: Caveman, Graphify, gateway, MCP remoto, serviço Windows.
+- Quantidade de ferramentas MCP conectadas.
+- Tarefas agendadas criadas, se houver.
+- Extras instalados, se houver: Graphify (versão, escopo) e Caveman (skills apenas).
+- Lista do que não foi instalado: roteamento Caveman, gateway, proxy, MCP remoto, serviço Windows.
 
 Não inclua conteúdo de documentos, tokens, caminhos de rede interna nem credenciais.
 
@@ -271,8 +326,9 @@ Para `AGENTS.md`, restaure o backup impresso no Passo 6. Para apagar o projeto i
 
 ## O que não fazer
 
-- Não instale nem ative Caveman, `gateway.caveman.so`, roteamento, proxy ou MCP remoto.
-- Não use skills de nuvem, mesmo que apareçam instaladas em `~/.agents/skills`.
+- Não ative roteamento Caveman, proxy, `caveman-mcp`, `cavemem` ou `gateway.caveman.so`.
+- Não use skills de nuvem, mesmo que apareçam instaladas em `%USERPROFILE%\.agents\skills`.
+- Não rode `graphify .` sem `--code-only` em repositório da empresa.
 - Não coloque `knowledge/` em repositório público, chat, issue ou e-mail.
 - Não rode `pip install` fora do venv, nem com `--trusted-host`.
 - Não altere modelo, dimensão, chunking ou schema sem backup e aprovação.

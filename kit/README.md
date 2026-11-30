@@ -64,6 +64,11 @@ O kit também instala o runtime em Windows x64 sem OpenCode. O host é o Antigra
 
 Nunca registre os escopos global e workspace ao mesmo tempo. O texto recuperado entra no contexto do modelo do Antigravity; não indexe dado que não possa ir ao provedor aprovado.
 
+Extras opcionais no Passo 11 do runbook, com aprovação explícita:
+
+- Graphify `0.9.123` com `--code-only` (grafo local por AST, sem LLM).
+- Caveman somente skills de estilo (sem plugin/roteamento/gateway; ativação manual).
+
 ## O que é instalado
 
 ### Agentes

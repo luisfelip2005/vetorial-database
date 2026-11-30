@@ -63,6 +63,11 @@ O mesmo runtime roda no Windows x64. O setup da empresa usa Antigravity como hos
 
 Escopo MCP `global` deixa a memória disponível em todos os workspaces; `workspace` limita ao projeto `%USERPROFILE%\knowledge`. Escolha conforme a política da empresa. O texto recuperado entra no contexto do modelo do Antigravity; não indexe dado que não possa ir ao provedor aprovado.
 
+Extras opcionais, só com aprovação, no Passo 11 do runbook:
+
+- Graphify `0.9.123` local, com `--code-only` (AST, sem LLM). Nunca rodar sem a flag em repositório da empresa.
+- Caveman somente skills de estilo em `%USERPROFILE%\.gemini\config\skills` (sem plugin, sem troca automática de modo, sem roteamento, sem gateway).
+
 ## Operação
 
 ```bash
