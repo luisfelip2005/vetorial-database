@@ -274,7 +274,9 @@ Gate:
 - `graphify install` escreveu somente dentro de `$ProjectRoot` (`.agents\skills\graphify`, `.agents\rules`, `.agents\workflows`).
 - `graphify-out\` está no `.gitignore` e no `.graphifyignore`.
 
-Nunca rode `graphify .` sem `--code-only` em repositório da empresa. Sem a flag, o CLI escolhe automaticamente um backend pelas chaves de ambiente (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, Azure, Bedrock) e envia documentos e imagens. Com `GRAPHIFY_BACKEND=none`, essa execução falha com erro de backend desativado.
+Nunca rode `graphify .` sem `--code-only` em repositório da empresa. Sem a flag, o CLI conta `README.md` e qualquer `.md`, `.pdf`, paper ou imagem como arquivo semântico e escolhe automaticamente um backend pelas chaves de ambiente: Gemini, Kimi, Claude, OpenAI, DeepSeek, Azure, Bedrock e Ollama. Bedrock também é selecionado por `AWS_REGION`, `AWS_DEFAULT_REGION` ou `AWS_PROFILE`, mesmo sem chave explícita. Com `GRAPHIFY_BACKEND=none`, a extração semântica é pulada com aviso e o grafo sai só com código; os documentos não entram.
+
+Atenção: uma falha de extração semântica pode terminar com código de saída `0` e grafo parcial. Leia a saída; não confie só no exit code.
 
 Também evite:
 - `graphify add <url>` com URL interna ou autenticada.
